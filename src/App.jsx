@@ -297,10 +297,9 @@ const OPP_SCOPE3_BUTTONS = [
     desc:"Opportunity to reduce upstream Scope 3 emissions through chemical substitution, dose optimisation or process chemistry changes." },
   { id:"s3_lca",     label:"Lifecycle",             sub:"Whole-life impact reduction",
     desc:"Opportunity to reduce total lifecycle GHG footprint through design decisions that improve end-of-life outcomes." },
-  { id:"s3_reuse",   label:"Re-use",                sub:"Equipment, component or material re-use",
-    desc:"Opportunity to reduce Scope 3 Cat 1 emissions by reusing existing equipment, modules or materials rather than procuring new." },
-  { id:"s3_recycle", label:"Re-cycle",              sub:"Closed-loop material recovery",
-    desc:"Opportunity to reduce Scope 3 Cat 5/12 emissions through recycling of materials at end of project life." },
+  // One row since 19 Nov 2026 (was Re-use and Re-cycle); entries from the old Re-cycle row map here (OPP_BUTTON_ALIAS)
+  { id:"s3_reuse",   label:"Re-use / Re-cycle",     sub:"Equipment, component or material re-use; closed-loop recovery",
+    desc:"Opportunity to reduce Scope 3 emissions by reusing existing equipment, modules or materials rather than procuring new (Cat 1), and by recycling materials at end of project life (Cat 5/12)." },
   { id:"s3_waste",   label:"Waste evaluation",      sub:"Waste stream characterisation and minimisation",
     desc:"Opportunity to reduce emissions from waste streams through better characterisation, segregation and diversion from landfill." },
   { id:"s3_trans",   label:"Transport",             sub:"Logistics and supply chain optimisation",
@@ -308,6 +307,11 @@ const OPP_SCOPE3_BUTTONS = [
   { id:"s3_remote",  label:"Remote technology /\nAutomated solutions", sub:"Reduce physical mobilisation and travel",
     desc:"Opportunity to reduce Scope 3 Cat 6 / Cat 9 emissions through remote monitoring, digital twins or automated inspection replacing physical presence." },
 ];
+
+// Checklist rows that were merged into another: an entry still stored with the old id belongs to the
+// merged row (its registered chips, scope and guide words)
+const OPP_BUTTON_ALIAS = { s3_recycle:"s3_reuse" };
+const oppButtonId = id => OPP_BUTTON_ALIAS[id] || id;
 
 // The three opportunity scopes as Screening lists them: header, line under it, colour (a COLOR_MAP
 // key) and buttons. The opportunity form's Category box names the scope with the same header.
@@ -321,8 +325,9 @@ const OPP_SCOPES = [
 // earlier stage guide words carry their section's colour (teal, green, amber, purple), not a scope's.
 function oppScopeOf(o) {
   const t = (o && o.type) || "";
+  const id = o && o._screeningId && oppButtonId(o._screeningId);
   return OPP_SCOPES.find(s => t.startsWith(s.key + " "))
-      || (o && o._screeningId && OPP_SCOPES.find(s => s.buttons.some(b => b.id === o._screeningId)))
+      || (id && OPP_SCOPES.find(s => s.buttons.some(b => b.id === id)))
       || null;
 }
 
@@ -334,17 +339,20 @@ const OPP_TYPE_GROUPS = [
   { label:"Scope 2 — Indirect Emissions", options:[["Scope 2 — System optimisation","System / component optimisation"],
       ["Scope 2 — Design optimisation","Layout, design or location optimisation"], ["Scope 2 — Alternative resources","Alternative resources"]] },
   { label:"Scope 3 — Value Chain", options:[["Scope 3 — Material","Material"], ["Scope 3 — Chemicals","Chemicals"],
-      ["Scope 3 — Lifecycle","Lifecycle"], ["Scope 3 — Re-use","Re-use"], ["Scope 3 — Re-cycle","Re-cycle"],
+      ["Scope 3 — Lifecycle","Lifecycle"], ["Scope 3 — Re-use / Re-cycle","Re-use / Re-cycle"],
       ["Scope 3 — Waste","Waste evaluation"], ["Scope 3 — Transport","Transport"],
       ["Scope 3 — Remote technology","Remote technology / Automated solutions"]] },
 ];
 const OPP_TYPE_OPTIONS = OPP_TYPE_GROUPS.flatMap(g => g.options);
 // The list entry a stored type shows as. Screening writes "<scope> — <button label>", which for four
 // buttons is an option's label rather than its value ("Scope 3 — Waste evaluation"); that shows as the
-// option. Any other unlisted type (an older free type such as "Low-Carbon Technology") shows as itself.
+// option. A type from a merged option (Re-use, Re-cycle) shows as the merged one. Any other unlisted
+// type (an older free type such as "Low-Carbon Technology") shows as itself.
 // Only the display is matched: the stored text changes only when another type is picked.
+const OPP_TYPE_ALIAS = { "Scope 3 — Re-use":"Scope 3 — Re-use / Re-cycle", "Scope 3 — Re-cycle":"Scope 3 — Re-use / Re-cycle" };
 function oppTypeValue(type) {
   if (!type || OPP_TYPE_OPTIONS.some(([v]) => v === type)) return type || "";
+  if (OPP_TYPE_ALIAS[type]) return OPP_TYPE_ALIAS[type];
   const m = /^(Scope [123]) — (.+)$/.exec(type);
   const hit = m && OPP_TYPE_OPTIONS.find(([v, l]) => v.startsWith(m[1] + " ") && l === m[2]);
   return hit ? hit[0] : type;
@@ -355,6 +363,9 @@ function oppTypeValue(type) {
 // `buttons` lists the Screening buttons a category explains. Every guide word carries one
 // flag per OPP_DISCIPLINES entry (`d`) and one per OPP_SAVING_PHASES entry (`p`): "1" where
 // the template has an x. Wording is the template's, with its spelling slips corrected.
+// Words marked src:"levers" are not from the template: they summarise "Eight levers across the
+// lifecycle" (Table 4.2, supplied 19 Nov 2026; lever number in `lever`). That table gives no
+// disciplines or phases, so they carry no d / p and stay out of the Disciplines & phases table.
 const OPP_DISCIPLINES   = ["Process","Mechanical","Piping layout","Structural","Electrical","Instrument controls","HVAC","Tech safety","PRE PRB"];
 const OPP_SAVING_PHASES = ["Project phase study / execution","Installation & commissioning","Operation & maintenance","End of life / decommissioning"];
 const OPP_GUIDE = [
@@ -364,6 +375,9 @@ const OPP_GUIDE = [
     { t:"e.g. reduce combustion processes of turbines, generators etc.", d:"110000000", p:"0010" },
     { t:"e.g. reduced atmospheric venting", d:"110000100", p:"0010" },
     { t:"e.g. reduction in fugitive emissions", d:"111001100", p:"0010" },
+    { t:"e.g. right-size temporary generators, heating and lighting, with automatic shutdown", src:"levers", lever:7 },
+    { t:"e.g. HVO instead of diesel where combustion cannot be avoided", src:"levers", lever:7 },
+    { t:"e.g. electric or hybrid site vehicles and support equipment", src:"levers", lever:8 },
     { t:"other ways to reduce direct emissions?", d:"111001110", p:"0000" },
   ]},
   { id:"og_system", scope:"Scope 2 — Indirect Emissions", category:"System / component optimization", sub:"to improve efficiency and reduce energy consumption", buttons:["s2_sys"], words:[
@@ -373,6 +387,8 @@ const OPP_GUIDE = [
     { t:"e.g. switchgear or other electrical components / equipment to reduce heat dissipation", d:"010010000", p:"1010" },
     { t:"e.g. use of Variable Speed Drive (VSD) not Direct Online Starters (DOL)", d:"000010000", p:"1010" },
     { t:"e.g. LED lighting", d:"000010000", p:"1010" },
+    { t:"e.g. efficient pumps, motors and heat tracing; lower pressure losses; heat integration", src:"levers", lever:2 },
+    { t:"e.g. challenge the energy demand of temporary equipment early", src:"levers", lever:2 },
     { t:"other system component optimization to reduce energy consumption", d:"111111110", p:"0000" },
   ]},
   { id:"og_layout", scope:"Scope 2 — Indirect Emissions", category:"Layout, design or location optimization", sub:"to improve operational efficiency and reduce material or maintenance", buttons:["s2_layout"], words:[
@@ -386,12 +402,17 @@ const OPP_GUIDE = [
     { t:"e.g. reduce requirement for fresh water offshore (creation of, or reduced shipping)", d:"110000000", p:"0110" },
     { t:"e.g. reduce energy consumption", d:"111111110", p:"0110" },
     { t:"e.g. reduce requirements for instrument air (creation of, or reduced shipping)", d:"000000000", p:"0110" },
+    { t:"e.g. grid connection instead of generators for temporary power", src:"levers", lever:7 },
     { t:"other utility reductions?", d:"111111110", p:"0000" },
   ]},
   { id:"og_material", scope:"Scope 3 — Value Chain Emissions", category:"Material", sub:"weight reductions or alternatives", buttons:["s3_mat"], words:[
     { t:"Additive Manufacturing - 3D printing for parts/repairs/upgrades", eg:["e.g. plugging / covers for electrics or repairs to valves"], d:"011111100", p:"0110" },
     { t:"Sustainable / environmentally friendly material requirements and selection", eg:["e.g. lifetime/lifespan material properties for equipment and piping","e.g. reduced weight and painting / coating, use of GRP, aluminium etc","e.g. use of low carbon concrete in civil construction"], d:"011111110", p:"0101" },
     { t:"simplified solutions to reduce material/weight and / or installation time", eg:["e.g. consider types of passive fire protection"], d:"111111110", p:"1000" },
+    { t:"e.g. lower-carbon steel, piping and concrete where specification and market allow", src:"levers", lever:3 },
+    { t:"e.g. compare materials on EPD / PCF data and CBAM cost", src:"levers", lever:3 },
+    { t:"e.g. engage key suppliers on lower-carbon alternatives and emission data (EPD, PCF, Digital Product Passport)", src:"levers", lever:4 },
+    { t:"e.g. bending instead of welding, cold-welding on site, early technical clarification to avoid NCRs and rework", src:"levers", lever:5 },
   ]},
   { id:"og_chemicals", scope:"Scope 3 — Value Chain Emissions", category:"Chemicals", sub:"", buttons:["s3_chem"], words:[
     { t:"alternative chemicals, most environmentally friendly chemicals for installation / operation", d:"111001110", p:"0110" },
@@ -400,11 +421,14 @@ const OPP_GUIDE = [
   { id:"og_lifecycle", scope:"Scope 3 — Value Chain Emissions", category:"Lifecycle", sub:"", buttons:["s3_lca"], words:[
     { t:"increase lifespan of equipment or facility", d:"111111110", p:"0001" },
     { t:"Purchase Order / Tech spec request for Environmental Product Declarations (EPDs)", d:"011111111", p:"1111" },
+    { t:"e.g. compare embodied and operational carbon of modify, repair, replace or new for each work pack", src:"levers", lever:1 },
+    { t:"e.g. track baseline, forecast and actual CO₂ per prefab package; feed results back to engineering", src:"levers", lever:6 },
   ]},
-  { id:"og_reuse", scope:"Scope 3 — Value Chain Emissions", category:"Re-use, Re-cycle", sub:"", buttons:["s3_reuse","s3_recycle"], words:[
+  { id:"og_reuse", scope:"Scope 3 — Value Chain Emissions", category:"Re-use, Re-cycle", sub:"", buttons:["s3_reuse"], words:[
     { t:"re-use of existing material or equipment", d:"011111111", p:"1101" },
     { t:"check / evaluate surplus stock", d:"011111111", p:"1001" },
     { t:"consider environmental benefits of hiring over buying equipment / tools / non-permanent support/structure/equipment", d:"010100011", p:"1101" },
+    { t:"e.g. repair spools instead of replacing them", src:"levers", lever:5 },
   ]},
   { id:"og_waste", scope:"Scope 3 — Value Chain Emissions", category:"Waste evaluation", sub:"", buttons:["s3_waste"], words:[
     { t:"recycling potential considered", d:"011111111", p:"1001" },
@@ -428,7 +452,7 @@ const OPP_GUIDE = [
 
 // Guide-word categories for one opportunity: by the Screening button it came from, else by its type.
 function oppGuideFor(o) {
-  const id = o && o._screeningId;
+  const id = o && o._screeningId && oppButtonId(o._screeningId);
   if (id) { const hit = OPP_GUIDE.filter(c => c.buttons.includes(id)); if (hit.length) return hit; }
   const t = (o && o.type) || "";
   if (!/^Scope [123]/.test(t)) return [];
@@ -1139,15 +1163,28 @@ const GHG_LINES = [
   { id:"s1_other", scope:"Scope 1", group:"Direct emission to air",   type:"Other",                         unit:"kg",  cfDefault:"",   cfFixed:false },
   // Scope 2 — Energy
   { id:"s2_elec",  scope:"Scope 2", group:"Reduction energy consumption", type:"Reduction in energy consumption", unit:"kWh", cfDefault:0.57, cfFixed:true },
-  // Scope 3 Cat 1 — Material
+  // Scope 3 Cat 1 — Material: by saving (reuse, then simplified design), steel before other material.
+  // The table shows rows in this order whatever order a saved phase holds them in.
   { id:"s3_steel_reuse",   scope:"Scope 3 Cat 1", group:"Reduction in material", type:"Reuse of material (Steel)",                 unit:"kg", cfDefault:2,   cfFixed:true  },
-  { id:"s3_other_simp",    scope:"Scope 3 Cat 1", group:"Reduction in material", type:"Simplified design (other material)",         unit:"kg", cfDefault:1.5, cfFixed:true  },
   { id:"s3_other_reuse",   scope:"Scope 3 Cat 1", group:"Reduction in material", type:"Reuse of material (other material)",         unit:"kg", cfDefault:1.5, cfFixed:true  },
   { id:"s3_steel_simp",    scope:"Scope 3 Cat 1", group:"Reduction in material", type:"Simplified design (Steel)",                  unit:"kg", cfDefault:2,   cfFixed:true  },
-  // Scope 3 Cat 4 — Transport
+  { id:"s3_other_simp",    scope:"Scope 3 Cat 1", group:"Reduction in material", type:"Simplified design (other material)",         unit:"kg", cfDefault:1.5, cfFixed:true  },
+  // Scope 3 Cat 4 — Transport (GHG_SCOPE_INFO below describes each scope for the table)
   { id:"s3t_mat",   scope:"Scope 3 Cat 4", group:"Transportation", type:"Material",                         unit:"kg",  cfDefault:"",  cfFixed:false },
   { id:"s3t_add",   scope:"Scope 3 Cat 4", group:"Transportation", type:"Added / modified systems needed",  unit:"",    cfDefault:"",  cfFixed:false },
 ];
+// What each scope of the savings table means (GHG Protocol): a caption under its label, and a
+// fuller sentence on hover
+const GHG_SCOPE_INFO = {
+  "Scope 1":       { short:"Direct emissions",
+                     long:"Direct emissions from sources the project owns or controls, e.g. turbines, boilers, flaring, venting and leaks" },
+  "Scope 2":       { short:"Indirect: purchased energy",
+                     long:"Indirect emissions from producing the electricity, heat, steam or cooling the project buys" },
+  "Scope 3 Cat 1": { short:"Value chain: purchased goods & services",
+                     long:"Value chain, category 1: emissions from producing the goods and materials the project buys, e.g. steel" },
+  "Scope 3 Cat 4": { short:"Value chain: upstream transport",
+                     long:"Value chain, category 4: transport of purchased goods to the project in vehicles the project does not own" },
+};
 
 const emptyOpp = () => ({
   type:"", materiality:"Both", phase:"",
@@ -1255,6 +1292,11 @@ const newProject = () => {
     aspects:[], opportunities:[], changelog:[]
   };
 };
+// Whether a project holds work that importing a file over it would throw away: register entries, workshop
+// sessions, edited waste streams, the budget, BAT answers or flags, Screening skips or legal-reference notes
+const projectHasWork = p => [p.aspects, p.opportunities, p.attendeeSessions, p.wasteRows, p.footprint, p.footprintEntries,
+  p.footprintSummary, p.footprintMeta, p.footprintCorOverrides, p.batAssessments, p.batFlags, p.screeningSkips, p.legalRefNotes]
+  .some(v => Array.isArray(v) ? v.length > 0 : v != null && typeof v === "object" && Object.keys(v).length > 0);
 
 // Bulk actions used to store the change log as an item of itself: an array holding a copy of every
 // earlier entry, with the bulk entry last. The Changes tab cannot show such an item, so the bulk
@@ -1292,8 +1334,29 @@ function condStyle(cd) {
 const FLD_LABEL = { fontFamily:T.mono, fontSize:10, color:T.muted, display:"block", marginBottom:5,
                     letterSpacing:"0.05em", textTransform:"uppercase" };
 // Form grid columns: n columns on a wide screen, fewer (down to one) in a narrow window, none narrower
-// than min px. Cells that should span the row use gridColumn "1 / -1" (Fld's `wide`).
-const formCols = (n, min) => `repeat(auto-fit, minmax(max(${min}px, calc((100% - ${(n - 1) * 14}px) / ${n})), 1fr))`;
+// than min px unless the grid itself is, so a single column never runs off the edge. Cells that should
+// span the row use gridColumn "1 / -1" (Fld's `wide`).
+// gap = the grid's column gap in px, which the track minimum leaves room for
+const formCols = (n, min, gap = 14) => `repeat(auto-fit, minmax(min(100%, max(${min}px, calc((100% - ${(n - 1) * gap}px) / ${n}))), 1fr))`;
+// Equal columns that step through the given counts only, most first (4, 2 or 5, 3, 2, 1 say), so the rows come out
+// as even as those counts allow: the most columns of the list whose boxes get at least min px each. A count's share
+// of the row is the column minimum from where that count fits down to where the next takes over, picked by clamp():
+// its middle term is negative above the count's threshold and huge below it. gap = the grid's column gap in px
+const stepCols = (counts, min, gap) => {
+  const share = n => n === 1 ? "100%" : `(100% - ${(n - 1) * gap}px) / ${n}`;
+  const track = counts.slice(0, -1).reduceRight(
+    (fewer, n) => `clamp(${share(n)}, (${n * min + (n - 1) * gap}px - 100%) * 100000, ${fewer})`, share(counts[counts.length - 1]));
+  return `repeat(auto-fit, minmax(${track}, 1fr))`;
+};
+// The Dashboard's four number boxes, 8 px apart: four in a row, or two by two, never three and one. A box needs
+// about 118 px (for 'OPPORTUNITIES ›'), so four sit in a row from 496 px
+const KPI_COLS = stepCols([4, 2], 118, 8);
+// Waste Handling's five number cards: a card needs about 140 px to keep '17 727,7 t' on one line beside its 'i'.
+// Two to a row leaves the fifth card on a row of its own, which still beats five cards one above the other
+const WASTE_KPI_COLS = stepCols([5, 3, 2, 1], 140, 8);
+// A form's save row stays in view at the bottom of the scroll area (the project view's data-scrollbox)
+const SAVE_ROW = { position:"sticky", bottom:0, zIndex:5, display:"flex", justifyContent:"flex-end", alignItems:"center",
+  gap:8, flexWrap:"wrap", padding:"10px 0", marginTop:4, background:T.bg, borderTop:"1px solid "+T.border };
 // A read-only value from the screening template (category, guide words), in the same box in both forms
 const RefBox = ({ children, style }) => (
   <div style={{ border:"1px solid "+T.border, borderRadius:6, background:T.surface2, padding:"6px 10px",
@@ -1326,7 +1389,7 @@ function SectionLabel({ children }) {
 // tabs: [{ id, label, warn? }] — warn tints an inactive tab amber (e.g. Errors count).
 function SubTabs({ tabs, active, onChange, style }) {
   return (
-    <div role="tablist" style={{ display:"flex", borderBottom:"2px solid "+T.border, ...style }}>
+    <div role="tablist" style={{ display:"flex", flexWrap:"wrap", borderBottom:"2px solid "+T.border, ...style }}>
       {tabs.map(tb => {
         const on = active === tb.id;
         return (
@@ -1787,7 +1850,7 @@ function AspectForm({ aspect, onSave, onCancel, legalNotes }) {
       </div>
 
       <AspectFormFields form={f} set={set} legal={legal}/>
-      <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+      <div style={SAVE_ROW}>
         <AspectRequiredHint form={f}/>
         <Btn onClick={onCancel}>Cancel</Btn>
         <Btn variant="primary" disabled={incomplete} onClick={()=>onSave(aspectForSave(f), noteEdits)}>{aspect.id?"Save changes":"Save to risks register"}</Btn>
@@ -1831,10 +1894,10 @@ function GhgSnapTable({ snap, si, editable, visibleScopes, mergedLines, scopeGro
                         onSetLine, onSetCustomRow, onRemoveLine, onDelCustomRow }) {
   const [armedDel, armDel] = useArmedConfirm();  // id of the added or custom row armed for removal
   // × arms, "Sure?" removes: the button an added row and a custom row both end with
-  const removeBtn = (id, onRemove) => (
+  const removeBtn = (id, onRemove, place) => (
     <button type="button" className="hit" aria-label="Remove this row" onClick={()=>{ if(armedDel===id){ armDel(null); onRemove(); } else armDel(id); }}
       style={{fontSize:armedDel===id?10:11,fontWeight:armedDel===id?600:400,minWidth:34,whiteSpace:"nowrap",
-        color:T.red,background:"transparent",border:"none",cursor:"pointer",padding:"4px 6px"}}>
+        color:T.red,background:"transparent",border:"none",cursor:"pointer",padding:"4px 6px",...place}}>
       {armedDel===id?"Sure?":"×"}</button>
   );
   const t = snapKgFn(snap);  // {identified, actual}
@@ -1843,7 +1906,7 @@ function GhgSnapTable({ snap, si, editable, visibleScopes, mergedLines, scopeGro
       <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,fontFamily:T.sans}}>
         <thead>
           <tr style={{background:T.surface2}}>
-            {visibleScopes.length>1&&<th style={thS}>Scope</th>}
+            <th style={thS}>Scope</th>
             {["Emission / reduction type","Unit","Baseline qty","Reduction qty","CF","Saving (kg CO₂e)","Type","Reference"].map(h=>(
               <th key={h} style={{...thS,textAlign:["Baseline qty","Reduction qty","CF","Saving (kg CO₂e)"].includes(h)?"right":"left"}}>{h}</th>
             ))}
@@ -1861,14 +1924,20 @@ function GhgSnapTable({ snap, si, editable, visibleScopes, mergedLines, scopeGro
                 const sav=qty&&cf?qty*cf:null;
                 return(
                   <tr key={l.id} style={{borderBottom:"1px solid "+T.rowBd,background:qty>0?sc2.bg:undefined}}>
-                    {visibleScopes.length>1&&li===0&&<td rowSpan={totalRows}
+                    {/* The scope's label with what it means under it (GHG_SCOPE_INFO), shown even for one scope */}
+                    {li===0&&<td rowSpan={totalRows} title={(GHG_SCOPE_INFO[scope]||{}).long}
                       style={{padding:"5px 7px",verticalAlign:"top",paddingTop:8,borderBottom:"1px solid "+T.rowBd,
                               borderRight:"1px solid "+T.border,width:82}}>
                       <span style={{fontSize:TYPE.data,fontWeight:700,padding:"2px 6px",borderRadius:3,
                         background:sc2.bg,color:sc2.c,border:"1px solid "+sc2.bd,display:"inline-block",whiteSpace:"nowrap"}}>{scope}</span>
+                      {GHG_SCOPE_INFO[scope]&&<div style={{marginTop:4,fontSize:10,lineHeight:1.35,color:T.muted}}>{GHG_SCOPE_INFO[scope].short}</div>}
                     </td>}
-                    <td style={{padding:"5px 7px",fontSize:12,borderBottom:"1px solid "+T.rowBd,color:T.text,fontWeight:500}}>
-                      {l.type}{editable&&l.added&&removeBtn(l.id,()=>onRemoveLine(si,l.id))}
+                    {/* An added row's × sits at the cell's right edge, level with the name, so it never drops
+                        onto a line of its own */}
+                    <td style={{padding:"5px 7px",fontSize:12,borderBottom:"1px solid "+T.rowBd,color:T.text,fontWeight:500,
+                                ...(editable&&l.added ? {position:"relative",paddingRight:34} : {})}}>
+                      {l.type}{editable&&l.added&&removeBtn(l.id,()=>onRemoveLine(si,l.id),
+                        {position:"absolute",top:"50%",transform:"translateY(-50%)",right:2})}
                     </td>
                     <td style={{padding:"5px 7px",fontSize:12,borderBottom:"1px solid "+T.rowBd,textAlign:"right",fontFamily:T.mono,fontSize:10,color:T.faint}}>{l.unit}</td>
                     <td style={{padding:"3px 6px",fontSize:12,borderBottom:"1px solid "+T.rowBd,textAlign:"right"}}>
@@ -1981,12 +2050,12 @@ function GhgSnapTable({ snap, si, editable, visibleScopes, mergedLines, scopeGro
         </tbody>
         <tfoot>
           {t.actual>0&&<tr style={{background:T.tealBg,borderTop:"2px solid "+T.tealBd}}>
-            <td colSpan={visibleScopes.length>1?7:6} style={{padding:"7px 9px",fontWeight:600,fontSize:12,color:T.teal}}>Actual saving</td>
+            <td colSpan={6} style={{padding:"7px 9px",fontWeight:600,fontSize:12,color:T.teal}}>Actual saving</td>
             <td style={{padding:"7px 9px",textAlign:"right",fontFamily:T.mono,fontSize:13,fontWeight:700,color:T.teal}}>{fmt(t.actual)}</td>
             <td colSpan={2} style={{padding:"7px 9px",fontSize:10,color:T.muted}}>{t.actual>=1000?"= "+t.actual.toLocaleString("nb-NO",{maximumFractionDigits:0})+" kg":""}</td>
           </tr>}
           {t.identified>0&&<tr style={{background:T.blueBg,borderTop:t.actual>0?"none":"2px solid "+T.blueBd}}>
-            <td colSpan={visibleScopes.length>1?7:6} style={{padding:"7px 9px",fontWeight:600,fontSize:12,color:T.blue}}>Identified saving</td>
+            <td colSpan={6} style={{padding:"7px 9px",fontWeight:600,fontSize:12,color:T.blue}}>Identified saving</td>
             <td style={{padding:"7px 9px",textAlign:"right",fontFamily:T.mono,fontSize:13,fontWeight:700,color:T.blue}}>{fmt(t.identified)}</td>
             <td colSpan={2} style={{padding:"7px 9px",fontSize:10,color:T.muted}}>{t.identified>=1000?"= "+t.identified.toLocaleString("nb-NO",{maximumFractionDigits:0})+" kg":""}</td>
           </tr>}
@@ -2034,6 +2103,7 @@ function OppFormBody({ f, setF, onSave, onCancel, saveLabel, isScreening }) {
   const [activeSnapIdx, setActiveSnapIdx] = useState(
     () => Math.max(0,(f.ghgPhases||[]).length-1)
   );
+  const [armedClear, armClear] = useArmedConfirm();   // the phase (its index) whose "Remove added rows" is armed
 
   const score = calcOppScore(f);
   const q = oppQuadrant(f);
@@ -2068,12 +2138,13 @@ function OppFormBody({ f, setF, onSave, onCancel, saveLabel, isScreening }) {
   // one out clears its numbers
   const addLines     = (si,ids) => updateSnap(si,s=>({...s,lines:ids.reduce((ls,id)=>withLine(ls,id),s.lines||[])
                                                       .map(l=>ids.includes(l.id)&&!l.custom?{...l,added:true}:l)}));
-  const removeLine   = (si,id) => updateSnap(si,s=>({...s,lines:(s.lines||[]).map(l=>{
-    if (l.id!==id||l.custom) return l;
-    const g = GHG_LINES.find(x=>x.id===id), row = { ...l, ...(g ? ghgLineRow(g) : {}) };
+  const removeLines  = (si,ids) => updateSnap(si,s=>({...s,lines:(s.lines||[]).map(l=>{
+    if (!ids.includes(l.id)||l.custom) return l;
+    const g = GHG_LINES.find(x=>x.id===l.id), row = { ...l, ...(g ? ghgLineRow(g) : {}) };
     delete row.added; delete row.qty;   // qty: the reduction's name in older saves
     return row;
   })}));
+  const removeLine   = (si,id) => removeLines(si,[id]);
   const delCustomRow = (si,id) => updateSnap(si,s=>({...s,lines:(s.lines||[]).filter(l=>l.id!==id)}));
   const setCustomRow = (si,id,k,v) => updateSnap(si,s=>({...s,lines:(s.lines||[]).map(l=>l.id===id?{...l,[k]:v}:l)}));
 
@@ -2351,6 +2422,8 @@ function OppFormBody({ f, setF, onSave, onCancel, saveLabel, isScreening }) {
               const addedIds=new Set(stdLines.filter(l=>l.added).map(l=>l.id));
               const visibleLines=GHG_LINES.filter(l=>relevant.includes(l)||addedIds.has(l.id));
               const otherLines=GHG_LINES.filter(l=>!visibleLines.includes(l));
+              // Rows that can be taken out: added from the full table and not among the type's own rows
+              const removable=GHG_LINES.filter(l=>addedIds.has(l.id)&&!relevant.includes(l)).map(l=>l.id);
               const visibleScopes=[...new Set(visibleLines.map(l=>l.scope))];
               const mergedLines=visibleLines.map(l=>{
                 const s=stdLines.find(x=>x.id===l.id);
@@ -2377,24 +2450,35 @@ function OppFormBody({ f, setF, onSave, onCancel, saveLabel, isScreening }) {
                   onSetLine={setLine} onSetCustomRow={setCustomRow}
                   onRemoveLine={removeLine} onDelCustomRow={delCustomRow}/>
                 {/* Any other row of the full table, listed by scope, or all of them at once, can be added to
-                    the phase being edited; in a narrow window the button drops below the list */}
-                {isActive(safeIdx) && otherLines.length > 0 && (
+                    the phase being edited, and every added row taken out again (× arms, "Sure?" removes,
+                    clearing their numbers; the type's own rows stay). In a narrow window the buttons drop
+                    below the list. */}
+                {isActive(safeIdx) && (otherLines.length > 0 || removable.length > 0) && (
                   <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap",marginTop:6}}>
-                    <select aria-label="Add a row from the full table" value="" onChange={e=>{ if (e.target.value) addLines(safeIdx, [e.target.value]); }}
-                      style={{flex:"1 1 200px",width:"auto",minWidth:0,padding:"4px 8px",fontSize:11,fontWeight:500,fontFamily:T.sans,cursor:"pointer",
-                              borderRadius:5,border:"1px solid "+T.tealBd,background:"transparent",color:T.teal}}>
-                      <option value="">+ Add row from the full table</option>
-                      {[...new Set(otherLines.map(l=>l.scope))].map(sc=>(
-                        <optgroup key={sc} label={sc}>
-                          {otherLines.filter(l=>l.scope===sc).map(l=><option key={l.id} value={l.id}>{l.type}</option>)}
-                        </optgroup>
-                      ))}
-                    </select>
-                    <button type="button" onClick={()=>addLines(safeIdx, otherLines.map(l=>l.id))}
-                      style={{flex:"0 0 auto",padding:"4px 10px",fontSize:11,fontWeight:500,fontFamily:T.sans,cursor:"pointer",whiteSpace:"nowrap",
-                              borderRadius:5,border:"1px solid "+T.tealBd,background:"transparent",color:T.teal}}>
-                      + Add full table
-                    </button>
+                    {otherLines.length > 0 && (<>
+                      <select aria-label="Add a row from the full table" value="" onChange={e=>{ if (e.target.value) addLines(safeIdx, [e.target.value]); }}
+                        style={{flex:"1 1 200px",width:"auto",minWidth:0,padding:"4px 8px",fontSize:11,fontWeight:500,fontFamily:T.sans,cursor:"pointer",
+                                borderRadius:5,border:"1px solid "+T.tealBd,background:"transparent",color:T.teal}}>
+                        <option value="">+ Add row from the full table</option>
+                        {[...new Set(otherLines.map(l=>l.scope))].map(sc=>(
+                          <optgroup key={sc} label={sc}>
+                            {otherLines.filter(l=>l.scope===sc).map(l=><option key={l.id} value={l.id}>{l.type}</option>)}
+                          </optgroup>
+                        ))}
+                      </select>
+                      <button type="button" onClick={()=>addLines(safeIdx, otherLines.map(l=>l.id))}
+                        style={{flex:"0 0 auto",padding:"4px 10px",fontSize:11,fontWeight:500,fontFamily:T.sans,cursor:"pointer",whiteSpace:"nowrap",
+                                borderRadius:5,border:"1px solid "+T.tealBd,background:"transparent",color:T.teal}}>
+                        + Add full table
+                      </button>
+                    </>)}
+                    {removable.length > 0 && (
+                      <button type="button" onClick={()=>{ if (armedClear===safeIdx) { armClear(null); removeLines(safeIdx, removable); } else armClear(safeIdx); }}
+                        style={{flex:"0 0 auto",padding:"4px 10px",fontSize:11,fontWeight:armedClear===safeIdx?600:500,fontFamily:T.sans,cursor:"pointer",
+                                whiteSpace:"nowrap",borderRadius:5,border:"1px solid "+T.redBd,background:"transparent",color:T.red}}>
+                        {armedClear===safeIdx ? "Sure? Remove "+removable.length+(removable.length===1?" row":" rows") : "− Remove added rows"}
+                      </button>
+                    )}
                   </div>
                 )}
               </>);
@@ -2407,7 +2491,7 @@ function OppFormBody({ f, setF, onSave, onCancel, saveLabel, isScreening }) {
       </Card>
 
       {/* ── Actions ── */}
-      <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
+      <div style={SAVE_ROW}>
         <RequiredHint show={!(f.description||"").trim()}>A description is required</RequiredHint>
         <Btn onClick={onCancel}>Cancel</Btn>
         <Btn variant="primary" onClick={()=>onSave(f)} disabled={!(f.description||"").trim()}>
@@ -2845,15 +2929,46 @@ function GuideWordsHint({ btn, color }) {
 
 // Register entries keyed by the guide word (_screeningId) they were made from, in register order.
 const NO_ENTRIES = [];
-function entriesByGuideWord(list) {
+function entriesByGuideWord(list, rowOf = id => id) {
   const m = new Map();
   for (const x of list) {
     if (!x._screeningId) continue;
-    if (!m.has(x._screeningId)) m.set(x._screeningId, []);
-    m.get(x._screeningId).push(x);
+    const row = rowOf(x._screeningId);
+    if (!m.has(row)) m.set(row, []);
+    m.get(row).push(x);
   }
   return m;
 }
+
+// Screening checklist rows addressed (an entry made from the row, or the row skipped), over both lists
+function screeningProgress(project) {
+  const skipped = project.screeningSkips || {};
+  const asp = entriesByGuideWord(project.aspects || []);
+  const opp = entriesByGuideWord(project.opportunities || project.opps || [], oppButtonId);
+  const riskRows = RISK_CATEGORIES.flatMap(c => c.items.map(i => i.id));
+  const oppRows  = [...OPP_SCOPE1_BUTTONS, ...OPP_SCOPE2_BUTTONS, ...OPP_SCOPE3_BUTTONS].map(b => b.id);
+  const done = riskRows.filter(id => asp.has(id) || skipped[id]).length
+             + oppRows.filter(id => opp.has(id) || skipped["opp_"+id]).length;
+  return { done, total: riskRows.length + oppRows.length };
+}
+
+// ── The project workspace, in the order a screening is run ────────────────────
+// Each step is one top-level tab, opened in one click; its id is the tab id.
+// The tabs sit in two blocks, the screening and then the studies and results. A narrow window wraps a
+// block as a whole, so Environmental Budget to Changes stay on one row together; a block wider than the
+// window on its own (a narrow window with the sidebar open) wraps inside itself rather than run off-screen.
+const PROJECT_STEPS = [
+  { id:"info",          label:"Project info",         block:0 },
+  { id:"screening",     label:"Screening",            block:0 },
+  { id:"risks",         label:"Risks",                block:0 },
+  { id:"opportunities", label:"Opportunities",        block:0 },
+  { id:"footprint",     label:"Environmental Budget", block:1 },
+  { id:"waste",         label:"Waste Handling",       block:1 },
+  { id:"bat",           label:"BAT",                  block:1 },
+  { id:"dashboard",     label:"Dashboard",            block:1 },
+  { id:"changes",       label:"Changes",              block:1 },
+];
+const STEP_BLOCKS = [0, 1].map(b => PROJECT_STEPS.filter(s => s.block === b));
 
 // `back` is Screening as the user left it to open a register entry from a checklist row (list, open
 // categories, the row), so closing that entry comes back to the same place; it is used once.
@@ -2867,6 +2982,26 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
   const [legalSearch, setLegalSearch] = useState("");   // Legal references is the only searchable list
   const [oppView, setOppView]         = useState(back ? back.oppView : "checklist"); // Opportunities: "checklist" | "disciplines"
   const rootRef = React.useRef(null);
+  // The guide-word row a checklist form came from: Save, Back to guide or Cancel brings that row back
+  // into view, since the screening goes on from there. A form opens at its top, with the cursor in its
+  // description, and so does a form started again with Clear (counted by starts, as the view stays "form").
+  const [returnRow, setReturnRow] = useState(null);
+  const [starts, setStarts] = useState(0);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    if (view === "form") {
+      const box = root.closest("[data-scrollbox]");
+      if (box) box.scrollTop = 0;
+      const d = root.querySelector('textarea[placeholder^="Describe"]');
+      if (d) d.focus({ preventScroll:true });
+      return;
+    }
+    if (!returnRow) return;
+    const row = [...root.querySelectorAll("[data-row]")].find(e => e.getAttribute("data-row") === returnRow);
+    if (row && row.scrollIntoView) row.scrollIntoView({ block:"center" });
+    setReturnRow(null);
+  }, [view, returnRow, starts]);
   // Back from a register entry: bring the row it was opened from into view, with keyboard focus on
   // its link, once
   useEffect(() => {
@@ -2886,7 +3021,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
   // Register entries already made from a guide word, grouped once per change of the registers
   // rather than filtered per row. One guide word can hold several.
   const aspectsById = React.useMemo(() => entriesByGuideWord(project.aspects || []), [project.aspects]);
-  const oppsById    = React.useMemo(() => entriesByGuideWord(project.opportunities || project.opps || []),
+  const oppsById    = React.useMemo(() => entriesByGuideWord(project.opportunities || project.opps || [], oppButtonId),
                                     [project.opportunities, project.opps]);
   const aspectsOf   = id => aspectsById.get(id) || NO_ENTRIES;
   const oppsOf      = id => oppsById.get(id) || NO_ENTRIES;
@@ -2902,11 +3037,19 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
                   _color:color, _screeningId:item.id });
     setRiskNotes({});
     setView("form");
+    setStarts(n => n + 1);
+  };
+  // Back to the checklist, at the row the open form came from
+  const toGuide = () => {
+    const id = mode === "opps" ? oppForm._screeningId : riskForm._screeningId;
+    setReturnRow(id ? (mode === "opps" ? oppButtonId(id) : id) : null);
+    setView("guide");
   };
   const saveRisk  = () => {
     if (aspectIncomplete(riskForm)) return;
     onAddAspect(aspectForSave(riskForm), riskNotes);
-    setRiskForm(emptyAspect()); setRiskNotes({}); setView("guide");
+    toGuide();
+    setRiskForm(emptyAspect()); setRiskNotes({});
     showToast("Aspect saved to register");
   };
 
@@ -2925,7 +3068,9 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
 
   const saveOpp = () => {
     if (!(oppForm.description||"").trim()) return;
-    onAddOpp(oppForm); setOppForm(emptyOpp()); setView("guide");
+    onAddOpp(oppForm);
+    toGuide();
+    setOppForm(emptyOpp());
     showToast("Opportunity saved to register");
   };
 
@@ -2936,10 +3081,11 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
     background:"transparent", color:T.muted, cursor:"pointer", flexShrink:0, fontFamily:T.sans };
 
   return (
-    <div ref={rootRef} style={{ flex:1, minHeight:0, margin:"-1.25rem", display:"flex", flexDirection:"column" }}>
-      {/* ── Top bar ── */}
+    <div ref={rootRef} style={{ margin:"-1.25rem", display:"flex", flexDirection:"column" }}>
+      {/* ── Top bar: stays in view while the checklist or a form scrolls ── */}
       <div style={{ padding:"0.6rem 1rem 0.5rem", background:T.surface, borderBottom:"1px solid "+T.border,
-                    display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+                    display:"flex", alignItems:"center", gap:12, flexWrap:"wrap",
+                    position:"sticky", top:0, zIndex:6 }}>
         <SubTabs tabs={[{id:"risks",label:"Risks"},{id:"opps",label:"Opportunities"},{id:"legal",label:"Legal references"}]}
           active={mode} onChange={m=>{ setMode(m); setView("guide"); setLegalSearch(""); }}/>
         {/* Risks and Opportunities are added from their guide words only: no search, no blank form */}
@@ -2950,7 +3096,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
                      borderRadius:6, background:T.surface, color:T.text }}/>
         )}
         {view === "form" && (
-          <button onClick={() => setView("guide")}
+          <button type="button" onClick={toGuide}
             style={{ marginLeft:"auto", padding:"5px 12px", fontSize:12, borderRadius:6,
                      border:"1px solid "+T.border, background:"transparent", color:T.muted, cursor:"pointer" }}>
             ← Back to guide
@@ -2959,7 +3105,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
       </div>
 
       {/* ── Content ── */}
-      <div style={{ flex:1, overflowY:"auto", padding:"0.9rem 1rem" }}>
+      <div style={{ padding:"0.9rem 1rem" }}>
 
         {/* ══ LEGAL REFERENCES — register of every guide-word item's citation ══ */}
         {mode === "legal" && <LegalReferencesPanel search={legalSearch} notify={notify} project={project} onChange={onChange}/>}
@@ -2967,9 +3113,10 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
         {/* ══ RISKS GUIDE — checklist layout ═══════════════════════════════════ */}
         {view === "guide" && isRisks && (() => {
           const totalAll = RISK_CATEGORIES.reduce((s,c)=>s+c.items.length,0);
-          const addedAll = RISK_CATEGORIES.reduce((s,c)=>s+c.items.filter(it=>aspectsOf(it.id).length>0).length,0);
           const skippedAll = RISK_CATEGORIES.reduce((s,c)=>s+c.items.filter(it=>skipped[it.id]).length,0);
-          const pct = totalAll>0?Math.round((addedAll+skippedAll)/totalAll*100):0;
+          // addressed = an entry made from the row or the row skipped, counted once (as on the Screening tab)
+          const doneAll = RISK_CATEGORIES.reduce((s,c)=>s+c.items.filter(it=>aspectsOf(it.id).length>0||skipped[it.id]).length,0);
+          const pct = totalAll>0?Math.round(doneAll/totalAll*100):0;
 
           return (
             <div>
@@ -2979,7 +3126,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
                   <div style={{ height:4, width:pct+"%", background:T.teal, borderRadius:2, transition:"width 0.3s" }}/>
                 </div>
                 <div style={{ display:"flex", justifyContent:"space-between" }}>
-                  <span style={{ fontSize:11, color:T.muted }}>{addedAll+skippedAll} of {totalAll} risks addressed</span>
+                  <span style={{ fontSize:11, color:T.muted }}>{doneAll} of {totalAll} risks addressed</span>
                   {skippedAll>0&&<span style={{ fontSize:11, color:T.muted }}>{skippedAll} skipped</span>}
                 </div>
               </div>
@@ -2988,9 +3135,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
                 const col=COLOR_MAP[cat.color]||COLOR_MAP.gray;
                 const key="risk_cat_"+cat.cat;
                 const open=expanded[key]!==false;
-                const addedCt=cat.items.filter(it=>aspectsOf(it.id).length>0).length;
-                const skippedCt=cat.items.filter(it=>skipped[it.id]).length;
-                const addressed=addedCt+skippedCt;
+                const addressed=cat.items.filter(it=>aspectsOf(it.id).length>0||skipped[it.id]).length;
                 return(
                   <div key={cat.cat} style={{ marginBottom:6 }}>
                     {/* Category header */}
@@ -3081,16 +3226,14 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
         {view === "guide" && mode === "opps" && (() => {
           const ALL_OPP_BTNS = [...OPP_SCOPE1_BUTTONS, ...OPP_SCOPE2_BUTTONS, ...OPP_SCOPE3_BUTTONS];
           const totalOpp=ALL_OPP_BTNS.length;
-          const addedOpp=ALL_OPP_BTNS.filter(b=>oppsOf(b.id).length>0).length;
           const skippedOpp=ALL_OPP_BTNS.filter(b=>skipped["opp_"+b.id]).length;
-          const pctOpp=totalOpp>0?Math.round((addedOpp+skippedOpp)/totalOpp*100):0;
+          const doneOpp=ALL_OPP_BTNS.filter(b=>oppsOf(b.id).length>0||skipped["opp_"+b.id]).length;
+          const pctOpp=totalOpp>0?Math.round(doneOpp/totalOpp*100):0;
 
           const renderScopeChecklist = (skey, col, title, scopeSub, btns, mkOnClick) => {
             const filtered2=btns;
             const open=expanded[skey]!==false;
-            const addedCt=filtered2.filter(b=>oppsOf(b.id).length>0).length;
-            const skippedCt=filtered2.filter(b=>skipped["opp_"+b.id]).length;
-            const addr=addedCt+skippedCt;
+            const addr=filtered2.filter(b=>oppsOf(b.id).length>0||skipped["opp_"+b.id]).length;
             return(
               <div key={skey} style={{marginBottom:6}}>
                 <div {...clickable(()=>toggleCat(skey), title)} aria-expanded={open}
@@ -3206,7 +3349,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
                   <div style={{height:4,width:pctOpp+"%",background:T.purple,borderRadius:2,transition:"width 0.3s"}}/>
                 </div>
                 <div style={{display:"flex",justifyContent:"space-between"}}>
-                  <span style={{fontSize:11,color:T.muted}}>{addedOpp+skippedOpp} of {totalOpp} opportunities addressed</span>
+                  <span style={{fontSize:11,color:T.muted}}>{doneOpp} of {totalOpp} opportunities addressed</span>
                   {skippedOpp>0&&<span style={{fontSize:11,color:T.muted}}>{skippedOpp} skipped</span>}
                 </div>
               </div>
@@ -3226,7 +3369,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
             <AspectFormFields form={riskForm} set={setRF}
               legal={{ notes:{ ...(project.legalRefNotes||{}), ...riskNotes },
                        setNote:(k, v) => setRiskNotes(p => ({ ...p, [k]:v })) }}/>
-            <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+            <div style={SAVE_ROW}>
               <AspectRequiredHint form={riskForm}/>
               {/* Clear starts the same guide word again; the form is never detached from its guide word */}
               <Btn onClick={() => { const it = riskItemById(riskForm._screeningId); if (it) startRisk(it, riskForm._color); }}>Clear</Btn>
@@ -3248,7 +3391,7 @@ function ScreeningTab({ project, onChange, onAddAspect, onAddOpp, notify, onJump
   
             </div>
             <OppFormBody f={oppForm} setF={setOppForm} onSave={saveOpp}
-              onCancel={()=>setView("guide")}
+              onCancel={toGuide}
               saveLabel="Save to opportunities register"/>
           </div>
         )}
@@ -3303,10 +3446,12 @@ function OppDisciplinesGuide() {
           <tbody>
             {OPP_GUIDE.map(c => {
               const col = scopeCol(c.scope);
-              return c.words.map((wd, i) => (
+              // The template's own guide words only: words added from other sources carry no marks
+              const words = c.words.filter(wd => wd.d && wd.p);
+              return words.map((wd, i) => (
                 <tr key={c.id+"-"+i} style={{ borderTop:"1px solid "+(i===0?T.border:T.rowBd) }}>
                   {i===0 && (
-                    <td rowSpan={c.words.length}
+                    <td rowSpan={words.length}
                       style={{ padding:"8px 12px", verticalAlign:"top", background:col.bg, borderLeft:"3px solid "+col.head }}>
                       <div style={{ fontFamily:T.mono, fontSize:TYPE.data, color:col.head, marginBottom:2 }}>{c.scope}</div>
                       <div style={{ fontWeight:600, color:col.head, lineHeight:1.35 }}>{c.category}</div>
@@ -3919,7 +4064,7 @@ function WasteTab({ project, onChange, notify }) {
       {/* KPI strip — 5 cards, tonnage-weighted (W3). Each carries a focusable "i"
           that reveals the formula behind the number — click/Enter to open,
           Escape or an outside click to close (never hover-only). */}
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(5,1fr)", gap:8, flexShrink:0 }}>
+      <div style={{ display:"grid", gridTemplateColumns:WASTE_KPI_COLS, gap:8, flexShrink:0 }}>
         <div style={{ ...card, position:"relative" }}>
           <WasteStatFormula lines={[
             "Σ qty across mass-unit streams",
@@ -3981,9 +4126,11 @@ function WasteTab({ project, onChange, notify }) {
         </div>
       </div>
 
-      {/* Funnel + diversion — fixed height; never scrolls (W7) */}
-      <div style={{ display:"grid", gridTemplateColumns:"1.62fr 1fr", gap:12, height:352, flexShrink:0, minHeight:0 }}>
-        <div style={{ ...card, display:"flex", flexDirection:"column" }}>
+      {/* Funnel + diversion — fixed height; never scrolls (W7). Side by side, about 1.62 : 1 (the funnel card's padding
+          sits outside the split), while both fit; in a narrow pane the diversion panel moves below the funnel, once
+          the two panels' minimum widths no longer fit side by side */}
+      <div style={{ display:"flex", flexWrap:"wrap", gap:12, flexShrink:0 }}>
+        <div style={{ ...card, flex:"1.62 1 0px", height:352, display:"flex", flexDirection:"column" }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:4 }}>
             <span style={{ fontSize:13, fontWeight:600, color:T.text }}>Waste-management hierarchy</span>
             <span style={{ fontSize:TYPE.data, color:T.muted }}>by mass · select a tier to filter the register</span>
@@ -4033,7 +4180,7 @@ function WasteTab({ project, onChange, notify }) {
           </div>
         </div>
 
-        <div style={{ display:"flex", flexDirection:"column", gap:12, minHeight:0 }}>
+        <div style={{ flex:"1 1 0px", height:352, display:"flex", flexDirection:"column", gap:12, minHeight:0 }}>
           <div style={{ ...card, display:"flex", alignItems:"center", gap:16, flexShrink:0 }}>
             <WasteDonut value={diversionRate} size={78}/>
             <div>
@@ -4091,7 +4238,7 @@ function WasteTab({ project, onChange, notify }) {
               </button>
             )}
             <div style={{ width:1, height:18, background:T.border }}/>
-            <div style={{ display:"flex", gap:6 }}>
+            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
               {["All", ...WASTE_CLASSES].map(f => (
                 <button key={f} className="hit" onClick={() => setClsFilter(f)} style={chipBtn(clsFilter===f)}>{f}</button>
               ))}
@@ -4666,7 +4813,7 @@ function BatStatusPill({ s }) {
 }
 function BatStatusPicker({ value, onChange, h = 30 }) {
   return (
-    <div style={{ display:"flex", gap:3 }}>
+    <div style={{ display:"flex", gap:3, flexWrap:"wrap" }}>
       {["G","Y","R","NA"].map(k => {
         const p = BAT_STATUS[k], on = value === k;
         return (
@@ -4715,6 +4862,23 @@ const BatXrefChip = ({ children }) => (
   </span>
 );
 
+// An element's content width in CSS px (it must have no padding), kept up to date as the window, the sidebar or
+// the zoom changes it: [ref, width]. It is read as the element mounts, so the first paint already has it, then
+// kept by a ResizeObserver where there is one. 0 until the element mounts
+function useElementWidth() {
+  const [width, setWidth] = useState(0);
+  const watcher = React.useRef(null);
+  const ref = React.useCallback(el => {
+    if (watcher.current) { watcher.current.disconnect(); watcher.current = null; }
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    watcher.current = new ResizeObserver(entries => setWidth(Math.round(entries[0].contentRect.width)));
+    watcher.current.observe(el);
+  }, []);
+  return [ref, width];
+}
+
 // ── BAT tab — guided sweep ───────────────────────────────────────────────────
 // Assessment state (verdict/ref/action/owner/target) lives on
 // project.batAssessments, keyed by item id — the shipped BAT_TOPICS checklist
@@ -4722,6 +4886,11 @@ const BatXrefChip = ({ children }) => (
 // project.batFlags. touched/cursor/openSkip/filter/done are pure UI/session
 // state — where you are in the sweep, not what you've decided.
 function BatTab({ project, onChange, notify }) {
+  // Under about 720 px the topic list and a requirement's answer buttons do not fit side by side, so the list
+  // moves above the requirements, both panes take their own height and the tab scrolls as a whole
+  const [rootRef, width] = useElementWidth();
+  const narrow = width > 0 && width < 720;
+  const indent = narrow ? 0 : 44;   // answer rows line up under the requirement text when there is room
   const scope = batProjectScope(project);
   const assessments = project.batAssessments || {};
   const flags = project.batFlags || {};
@@ -4777,8 +4946,10 @@ function BatTab({ project, onChange, notify }) {
   const BatKey = ({ children }) => <kbd style={{ fontSize:TYPE.data, fontWeight:500, fontFamily:T.sans, padding:"1px 5px",
     borderRadius:3, border:"1px solid "+T.border, borderBottomWidth:2, background:T.surface, color:T.muted }}>{children}</kbd>;
 
+  // w px wide, or the rest of the row without w; a field that does not fit moves to the next line, and one on a
+  // line of its own shrinks to the row
   const Fld = ({ id, f, label, ph, w }) => (
-    <label style={{ flex:w?"none":1, width:w, minWidth:0 }}>
+    <label style={{ flex:w ? `0 1 ${w}px` : "1 1 160px", minWidth:0 }}>
       <div style={{ fontSize:TYPE.data, fontWeight:500, color:T.muted, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:4, fontFamily:T.sans }}>{label}</div>
       <input value={V(id,f)} placeholder={ph} onChange={e => setV(id, f, e.target.value)}
         style={{ width:"100%", fontSize:TYPE.body, fontFamily:T.sans, color:T.text, border:"1px solid "+T.border,
@@ -4808,20 +4979,20 @@ function BatTab({ project, onChange, notify }) {
           </div>
           {it.scope !== "Both" && <BatScopeChip scope={it.scope}/>}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:10, paddingLeft:44, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:10, paddingLeft:indent, flexWrap:"wrap" }}>
           <BatStatusPicker value={s} onChange={v => setStatus(it.id, v)}/>
           {on && !s && <span style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:TYPE.data, fontFamily:T.sans, color:T.faint }}>
             <BatKey>G</BatKey><BatKey>Y</BatKey><BatKey>R</BatKey><BatKey>N</BatKey> set · <BatKey>↵</BatKey> next</span>}
         </div>
         {s && s !== "NA" && (
           <>
-            <div style={{ display:"flex", gap:10, marginTop:10, paddingLeft:44 }}>
+            <div style={{ display:"flex", gap:10, marginTop:10, paddingLeft:indent, flexWrap:"wrap" }}>
               <Fld id={it.id} f="ref" label="Status / report ref" ph="e.g. ENV-REP-014 §4.2" w={210}/>
               <Fld id={it.id} f="action" label={s === "G" ? "Comment (optional)" : "Action to close the gap"} ph={s === "G" ? "Evidence noted in reference" : "Describe the action…"}/>
               {s !== "G" && <Fld id={it.id} f="owner" label="Owner" ph="Assign…" w={132}/>}
               {s !== "G" && <Fld id={it.id} f="due" label="Target" ph="W__ · 2026" w={92}/>}
             </div>
-            {on && <div style={{ display:"flex", alignItems:"center", gap:9, marginTop:9, paddingLeft:44 }}>
+            {on && <div style={{ display:"flex", alignItems:"center", gap:9, marginTop:9, paddingLeft:indent }}>
               <button className="hit" onClick={() => advance(it.id)}
                 style={{ fontSize:TYPE.data, fontWeight:500, fontFamily:T.sans, padding:"4px 10px", borderRadius:5,
                   border:"1px solid "+T.tealBd, background:"transparent", color:T.teal, cursor:"pointer" }}>
@@ -4840,7 +5011,7 @@ function BatTab({ project, onChange, notify }) {
 
 
   return (
-    <div style={{ flex:1, minHeight:0, margin:"-1.25rem", display:"flex", flexDirection:"column" }}>
+    <div ref={rootRef} style={{ flex:1, minHeight:0, margin:"-1.25rem", display:"flex", flexDirection:"column" }}>
       <div style={{ padding:"0.6rem 1rem 0.5rem", background:T.surface, borderBottom:"1px solid "+T.border,
         display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
         <div>
@@ -4858,8 +5029,10 @@ function BatTab({ project, onChange, notify }) {
       </div>
 
       <div style={{ flex:1, overflowY:"auto", padding:"0.9rem 1rem", display:"flex", flexDirection:"column", gap:10, minHeight:0 }}>
-        {/* KPI tile row — same vocabulary as the other toolkit tabs */}
-        <div style={{ display:"flex", gap:8, flexShrink:0 }}>
+        {/* KPI tile row — same vocabulary as the other toolkit tabs. One row; in a narrow pane a tile is never
+            narrower than its label and figure, and the next tile moves to another row when the row runs out of room.
+            Starting each tile from 18 % of the row balances the rows (4 + 3, 3 + 4, 2 + 3 + 2) rather than 6 + 1 */}
+        <div style={{ display:"flex", gap:8, flexShrink:0, flexWrap:narrow ? "wrap" : undefined }}>
           {[
             { label:"Requirements in scope", value:applicable, of:all.n, flex:1.3 },
             { label:"Assessed", value:(applicable ? Math.round(assessed/applicable*100) : 0)+"%", suffix:`${assessed} of ${applicable}`, flex:1.35 },
@@ -4869,9 +5042,9 @@ function BatTab({ project, onChange, notify }) {
             { label:"Unassessed", value:all[""], bg:all[""]?T.surface2:T.surface, tx:all[""]?T.text:T.faint, active:filter==="", onClick:() => setFilter(filter===""?null:""), flex:1.1 },
             { label:"N/A · out of scope", value:all.NA, bg:T.surface2, tx:T.muted, flex:1.2 },
           ].map((k,i) => (
-            <div key={i} onClick={k.onClick} style={{ flex:k.flex||1, background:k.bg||T.surface, border:"1px solid "+(k.bd||T.border),
+            <div key={i} onClick={k.onClick} style={{ flex:narrow ? `${k.flex||1} 1 18%` : k.flex||1, background:k.bg||T.surface, border:"1px solid "+(k.bd||T.border),
               borderRadius:8, padding:"8px 12px", cursor:k.onClick?"pointer":"default",
-              outline:k.active?"2px solid "+(k.bd||T.border):"none", outlineOffset:-1, minWidth:0 }}>
+              outline:k.active?"2px solid "+(k.bd||T.border):"none", outlineOffset:-1, minWidth:narrow ? "max-content" : 0 }}>
               <div style={{ fontSize:TYPE.data, fontWeight:500, fontFamily:T.sans, color:k.tx||T.muted, letterSpacing:"0.04em",
                 textTransform:"uppercase", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{k.label}</div>
               <div style={{ display:"flex", alignItems:"baseline", gap:5, marginTop:3 }}>
@@ -4883,7 +5056,7 @@ function BatTab({ project, onChange, notify }) {
           ))}
         </div>
 
-        <div style={{ display:"flex", alignItems:"center", gap:10, flexShrink:0, padding:"0 2px" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:10, flexShrink:0, padding:"0 2px", flexWrap:"wrap" }}>
           <span style={{ display:"inline-flex", alignItems:"center", gap:6, fontSize:TYPE.data, fontWeight:500, fontFamily:T.sans,
             letterSpacing:"0.04em", textTransform:"uppercase", padding:"3px 9px", borderRadius:3, whiteSpace:"nowrap",
             background:ready?T.greenBg:T.amberBg, border:"1px solid "+(ready?T.greenBd:T.amberBd), color:ready?T.green:T.amber }}>
@@ -4898,9 +5071,9 @@ function BatTab({ project, onChange, notify }) {
             GL0300 rev C · {done} answered this session</span>
         </div>
 
-        <div style={{ display:"flex", gap:12, flex:1, minHeight:0 }}>
-          {/* topic queue */}
-          <div style={{ width:232, flexShrink:0, background:T.surface, border:"1px solid "+T.border, borderRadius:8, display:"flex", flexDirection:"column", minHeight:0 }}>
+        <div style={{ display:"flex", flexDirection:narrow ? "column" : undefined, gap:12, flex:narrow ? "none" : 1, minHeight:0 }}>
+          {/* topic queue — its own column, or above the requirements in a narrow pane, about five topics high */}
+          <div style={{ width:narrow ? undefined : 232, maxHeight:narrow ? 220 : undefined, flexShrink:0, background:T.surface, border:"1px solid "+T.border, borderRadius:8, display:"flex", flexDirection:"column", minHeight:0 }}>
             <div style={{ display:"flex", alignItems:"center", gap:10, padding:"9px 12px", borderBottom:"1px solid "+T.rowBd, justifyContent:"space-between", flexShrink:0 }}>
               <span style={{ fontSize:TYPE.data, fontWeight:500, fontFamily:T.sans, color:T.faint, letterSpacing:"0.08em", textTransform:"uppercase" }}>
                 {filter !== null ? BAT_STATUS[filter].label+" topics" : "All topics"}</span>
@@ -4934,11 +5107,11 @@ function BatTab({ project, onChange, notify }) {
 
           {/* focus column */}
           <div style={{ flex:1, minWidth:0, background:T.surface, border:"1px solid "+T.border, borderRadius:8, display:"flex", flexDirection:"column", minHeight:0 }}>
-            <div style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"11px 16px", borderBottom:"1px solid "+T.rowBd, justifyContent:"space-between", flexShrink:0 }}>
+            <div style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"11px 16px", borderBottom:"1px solid "+T.rowBd, justifyContent:"space-between", flexShrink:0, flexWrap:"wrap" }}>
               <div>
                 <div style={{ fontSize:TYPE.data, fontWeight:500, fontFamily:T.sans, color:T.faint, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:5 }}>
                   Topic {idx+1} of {BAT_TOPICS.length}</div>
-                <div style={{ display:"flex", alignItems:"center", gap:9 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:9, flexWrap:"wrap" }}>
                   <h2 style={{ fontSize:16, fontWeight:600, fontFamily:T.sans, color:T.text, margin:0 }}>{topic.id}. {topic.title}</h2>
                   <BatScopeChip scope={topic.scope}/>
                   {flagged && <span style={{ fontSize:TYPE.data, fontWeight:500, fontFamily:T.sans, letterSpacing:"0.04em", textTransform:"uppercase",
@@ -5029,7 +5202,9 @@ function BatTab({ project, onChange, notify }) {
 }
 
 function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
-  const [tab, setTab]                     = useState(initialTab||"dashboard");
+  // A project with entries opens on its Dashboard; a new or empty one on its set-up
+  const [tab, setTab] = useState(() => initialTab
+    || (((project.aspects||[]).length || (project.opportunities||project.opps||[]).length) ? "dashboard" : "info"));
   // One toast system for the whole project shell (D3). Children call notify(msg).
   const [toast, setToast]                 = useState("");
   const toastTimer = React.useRef(null);
@@ -5048,7 +5223,16 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
   const [selectedAsp, setSelectedAsp]     = useState(new Set());
   const [selectedOpp, setSelectedOpp]     = useState(new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pendingImport, setPendingImport] = useState(null);     // a picked project file awaiting "Replace"
   const [armedDelSession, armDelSession]  = useArmedConfirm();  // session id armed for delete
+  // A new workshop session puts the cursor in its first name
+  const [focusSession, setFocusSession]   = useState(null);
+  useEffect(() => {
+    if (!focusSession) return;
+    const el = document.querySelector(`[data-session="${focusSession}"] input[placeholder="Full name"]`);
+    if (el) el.focus();
+    setFocusSession(null);
+  }, [focusSession]);
   const [clFrom, setClFrom] = useState(() => {
     const d=new Date(); d.setDate(d.getDate()-d.getDay()); d.setHours(0,0,0,0);
     return d.toISOString().slice(0,10);
@@ -5655,14 +5839,45 @@ This cannot be undone.`)) return;
     return r;
   })();
 
+  // ── Project header: what the project is on the left, its deliverable on the right. Shown on every
+  // step and while an entry is edited ──
+  const headerMeta = [project.projectId, project.company, project.type, project.phase].filter(Boolean).join(" · ");
+  const projectHeader = (
+    <div style={{ display:"flex", alignItems:"center", gap:12, padding:"10px 16px 8px", background:T.surface, flexShrink:0 }}>
+      <div style={{ flex:1, minWidth:0 }}>
+        <h1 style={{ fontSize:17, fontWeight:600, margin:0, fontFamily:T.sans, color:T.text,
+                     whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+          {project.name || <span style={{ color:T.muted, fontStyle:"italic" }}>Unnamed project</span>}
+        </h1>
+        {headerMeta && (
+          <p style={{ margin:"2px 0 0", fontSize:11, color:T.muted, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+            {headerMeta}
+          </p>
+        )}
+      </div>
+      <Btn onClick={exportPDF}>Export PDF report</Btn>
+    </div>
+  );
+
+  // An entry form fills the project area under the header and scrolls on its own, so its save row can
+  // stay in view. The step tabs give way to the form's own Back / Cancel / Save while it is open.
+  const formBox = { flex:1, minHeight:0, overflow:"auto", background:T.bg };
+  const formFrame = { flex:1, minHeight:0, display:"flex", flexDirection:"column", background:T.bg };
+  const formHeader = <div style={{ borderBottom:"1px solid "+T.border, flexShrink:0 }}>{projectHeader}</div>;
   if (editAspect !== null) return (
-    <div style={{ background:T.bg, minHeight:"100%" }}>
-      <AspectForm aspect={editAspect} legalNotes={project.legalRefNotes} onSave={saveAspect} onCancel={()=>setEditAspect(null)}/>
+    <div style={formFrame}>
+      {formHeader}
+      <div data-scrollbox="" style={formBox}>
+        <AspectForm aspect={editAspect} legalNotes={project.legalRefNotes} onSave={saveAspect} onCancel={()=>setEditAspect(null)}/>
+      </div>
     </div>
   );
   if (editOpp !== null) return (
-    <div style={{ background:T.bg, minHeight:"100%" }}>
-      <OppForm opp={editOpp} onSave={saveOpp} onCancel={()=>setEditOpp(null)}/>
+    <div style={formFrame}>
+      {formHeader}
+      <div data-scrollbox="" style={formBox}>
+        <OppForm opp={editOpp} onSave={saveOpp} onCancel={()=>setEditOpp(null)}/>
+      </div>
     </div>
   );
 
@@ -5948,32 +6163,29 @@ This cannot be undone.`)) return;
     </div>
   );
 
-  const TABS = ["dashboard","screening","risks","opportunities","footprint","waste","bat","attendees","changes","settings"];
-  const tabBtnStyle = active => ({ padding:"8px 14px", fontSize:12, cursor:"pointer", fontFamily:T.sans,
-    fontWeight:500, background:"transparent", border:"none", whiteSpace:"nowrap",
-    borderBottom: active ? "2px solid "+T.teal : "2px solid transparent",
-    marginBottom:"-2px", color: active ? T.teal : T.muted });
   // ── Terminology glossary (E2 — canonical across the app) ──────────────────────
   //   Environmental aspect  = a register entry (ISO 14001; replaces "risk"/"environmental risk")
   //   Risks                 = tab name only (the register of aspects)
   //   Environmental Budget  = the CO₂ tab AND its page title (replaces "CO₂ Footprint Calculator")
   //   Action / Info         = the only status values, everywhere (replaces Open/In progress/Closed)
   //   Skip / Undo           = sentence case, like every other button
-  const TAB_LABELS = {
-    dashboard:     "Dashboard",
-    screening:     "Screening",
-    risks:         "Risks",
-    opportunities: "Opportunities",
-    footprint:     "Environmental Budget",
-    waste:         "Waste Handling",
-    bat:           "BAT",
-    attendees:     "Attendees",
-    changes:       "Changes",
-    settings:      "Settings",
-  };
+  // The steps (PROJECT_STEPS) run in the order a screening is run: Project info · Screening · Risks ·
+  // Opportunities, then Environmental Budget · Waste Handling · BAT · Dashboard · Changes. Their tabs carry counts:
+  // guide-word rows addressed, register entries.
+  const progress = screeningProgress(project);
+  const stepCount = id => id === "screening" ? progress.done + "/" + progress.total
+                        : id === "risks" ? (aspects.length || null)
+                        : id === "opportunities" ? (opps.length || null) : null;
+  const stepTabStyle = active => ({ padding:"9px 8px 8px", fontSize:12, cursor:"pointer", fontFamily:T.sans,
+    fontWeight:500, background:"transparent", border:"none", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:5,
+    borderBottom: active ? "2px solid "+T.teal : "2px solid transparent",
+    marginBottom:"-1px", color: active ? T.teal : T.muted });
+  const countStyle = active => ({ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:500, lineHeight:1.4, padding:"0 5px",
+    borderRadius:9, background: active ? T.tealBg : T.surface2, color: active ? T.teal : T.muted,
+    border:"1px solid "+(active ? T.tealBd : T.border) });
 
   return (
-    <div style={{ padding:"1.25rem", background:T.bg, minHeight:"100%", display:"flex", flexDirection:"column" }}>
+    <div style={{ flex:1, minHeight:0, display:"flex", flexDirection:"column", background:T.bg }}>
       {/* One shared toast, rendered once above every tab */}
       {toast && (
         <div role="status" aria-live="polite"
@@ -5984,42 +6196,45 @@ This cannot be undone.`)) return;
           {toast}
         </div>
       )}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
-                    marginBottom:"1.25rem", flexWrap:"wrap", gap:8 }}>
-        <div role="tablist" aria-label="Project sections"
-          onKeyDown={e => {
-            const i = TABS.indexOf(tab);
-            if (i < 0) return;
-            let n = null;
-            if (e.key==="ArrowRight") n = (i+1) % TABS.length;
-            else if (e.key==="ArrowLeft") n = (i-1+TABS.length) % TABS.length;
-            else if (e.key==="Home") n = 0;
-            else if (e.key==="End") n = TABS.length-1;
-            if (n!==null) { e.preventDefault(); setTab(TABS[n]); const el = document.getElementById("projtab-"+TABS[n]); if (el) el.focus(); }
-          }}
-          style={{ display:"flex", gap:0, borderBottom:"2px solid "+T.border }}>
-          {TABS.map(t => (
-            <button key={t} id={"projtab-"+t} role="tab" aria-selected={tab===t}
-              tabIndex={tab===t ? 0 : -1} onClick={()=>setTab(t)}
-              style={tabBtnStyle(tab===t)}>
-              {TAB_LABELS[t] || t.charAt(0).toUpperCase()+t.slice(1)}
-            </button>
-          ))}
-        </div>
-        <div style={{ display:"flex", gap:6, alignItems:"center" }}>
-          {/* Instant-save tabs write on every change — reassure instead of toasting each keystroke */}
-          {(tab==="settings"||tab==="waste"||tab==="attendees"||tab==="bat") &&
-            <span style={{ fontFamily:T.mono, fontSize:TYPE.data, color:T.muted, textTransform:"uppercase", letterSpacing:"0.08em" }}>All changes saved</span>}
-          {project.type  && <span style={{ fontFamily:T.mono, fontSize:TYPE.data, padding:"3px 8px", borderRadius:3, background:T.slateBg, color:T.slate, border:"1px solid "+T.slateBd, letterSpacing:"0.05em" }}>{project.type}</span>}
-          {project.phase && <span style={{ fontFamily:T.mono, fontSize:TYPE.data, padding:"3px 8px", borderRadius:3, background:T.blueBg,  color:T.blue,  border:"1px solid "+T.blueBd,  letterSpacing:"0.05em" }}>{project.phase}</span>}
-        </div>
+      {projectHeader}
+      {/* ── Steps, in the order a screening is run; in a narrow window the second block wraps as a whole ── */}
+      <div role="tablist" aria-label="Project sections"
+        onKeyDown={e => {
+          const i = Math.max(0, PROJECT_STEPS.findIndex(s => s.id === tab));
+          let n = null;
+          if (e.key==="ArrowRight") n = (i+1) % PROJECT_STEPS.length;
+          else if (e.key==="ArrowLeft") n = (i-1+PROJECT_STEPS.length) % PROJECT_STEPS.length;
+          else if (e.key==="Home") n = 0;
+          else if (e.key==="End") n = PROJECT_STEPS.length-1;
+          if (n!==null) {
+            e.preventDefault(); setTab(PROJECT_STEPS[n].id);
+            const el = document.getElementById("projtab-"+PROJECT_STEPS[n].id); if (el) el.focus();
+          }
+        }}
+        style={{ display:"flex", flexWrap:"wrap", padding:"0 8px", background:T.surface, borderBottom:"1px solid "+T.border }}>
+        {STEP_BLOCKS.map((block, bi) => (
+          <div key={bi} style={{ display:"flex", flexWrap:"wrap" }}>
+            {block.map(s => {
+              const on = s.id === tab, n = stepCount(s.id);
+              return (
+                <button key={s.id} id={"projtab-"+s.id} role="tab" aria-selected={on}
+                  tabIndex={on ? 0 : -1} onClick={()=>setTab(s.id)} style={stepTabStyle(on)}>
+                  <span>{s.label}</span>
+                  {n != null && <span style={countStyle(on)}>{n}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
+      {/* ── The open step: the one scroll area, so bars and save rows inside it can stay in view ── */}
+      <div data-scrollbox="" style={{ flex:1, minHeight:0, overflow:"auto" }}><div style={{ padding:"1.25rem" }}>
       {tab === "dashboard" && (
         <div>
 
           {/* ── KPI strip ── */}
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:8, marginBottom:"1.25rem" }}>
+          <div style={{ display:"grid", gridTemplateColumns:KPI_COLS, gap:8, marginBottom:"1.25rem" }}>
             <StatCard label="All aspects"   value={aspects.length + opps.length}                         filterId="all"  color={T.text}   border={T.border}   bg={T.surface}/>
             <StatCard label="Significant"   value={sigCount}                                              filterId="sig"  color={T.red}    border={T.redBd}    bg={T.redBg}/>
             <StatCard label="Action risks"  value={aspects.filter(a=>a.status==="Action").length}         filterId="action" color={T.amber}  border={T.amberBd}  bg={T.amberBg}/>
@@ -6067,7 +6282,7 @@ This cannot be undone.`)) return;
               <Btn variant="primary" onClick={()=>setTab("screening")}>Open Screening</Btn>
             </div>
           ) : (
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"1.25rem", alignItems:"start" }}>
+            <div style={{ display:"grid", gridTemplateColumns:formCols(2, 300, 20), gap:"20px", alignItems:"start" }}>
 
               {/* ── C: Risk Profile by Environmental Category ── */}
               <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:10, overflow:"hidden" }}>
@@ -6271,7 +6486,7 @@ This cannot be undone.`)) return;
         <div>
           <div style={{ display:"flex", gap:8, marginBottom:"1rem", alignItems:"center", flexWrap:"wrap" }}>
             {/* Aspects are added from the Screening tab's guide words; this register filters and edits them */}
-            <div style={{ display:"flex", gap:3, marginLeft:"auto" }}>
+            <div style={{ display:"flex", gap:3, marginLeft:"auto", flexWrap:"wrap" }}>
               {["All","SIGNIFICANT","MEDIUM","Low","Not scored"].map(f => (
                 <button key={f} onClick={()=>setAspFilter(f)}
                   style={{ fontFamily:T.mono, padding:"4px 9px", fontSize:10, borderRadius:4, cursor:"pointer",
@@ -6286,7 +6501,9 @@ This cannot be undone.`)) return;
           </div>
           {filteredAspects.length === 0 ? (
             <div style={{ textAlign:"center", padding:"3rem", background:T.surface, borderRadius:8, border:"1px solid "+T.border, color:T.muted, fontSize:12 }}>
-              {aspects.length===0?"No aspects yet. Add them from the Screening tab.":"No aspects match filter: "+aspFilter+"."}
+              {aspects.length===0
+                ? <><p style={{ margin:"0 0 12px" }}>No aspects yet</p><Btn variant="primary" onClick={()=>setTab("screening")}>Open Screening</Btn></>
+                : "No aspects match filter: "+aspFilter+"."}
             </div>
           ) : (
             <div>
@@ -6427,11 +6644,12 @@ This cannot be undone.`)) return;
                   </div>
                 </div>
 
-                {/* Legend row */}
-                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr 1fr", gap:12 }}>
+                {/* Legend row — three in a row when they fit, then the key and consequences with probabilities
+                    below, then one above the other */}
+                <div style={{ display:"flex", flexWrap:"wrap", gap:12 }}>
 
                   {/* Significance + dots */}
-                  <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", minWidth:175 }}>
+                  <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"1 1 175px" }}>
                     <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted,
                       textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 8px" }}>Zone key</p>
                     {[
@@ -6464,7 +6682,7 @@ This cannot be undone.`)) return;
                   </div>
 
                   {/* Consequence */}
-                  <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px" }}>
+                  <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"2 1 220px" }}>
                     <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted,
                       textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 10px" }}>Consequence levels</p>
                     {[
@@ -6485,7 +6703,7 @@ This cannot be undone.`)) return;
                   </div>
 
                   {/* Probability */}
-                  <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px" }}>
+                  <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"2 1 220px" }}>
                     <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted,
                       textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 10px" }}>Probability levels</p>
                     {[
@@ -6531,7 +6749,8 @@ This cannot be undone.`)) return;
 
           {filteredOpps.length === 0 ? (
             <div style={{ textAlign:"center", padding:"3rem", background:T.surface, borderRadius:8, border:"1px solid "+T.border, color:T.muted, fontSize:12 }}>
-              No opportunities yet. Add them from the Screening tab.
+              <p style={{ margin:"0 0 12px" }}>No opportunities yet</p>
+              <Btn variant="primary" onClick={()=>setTab("screening")}>Open Screening</Btn>
             </div>
           ) : (
             <div>
@@ -6650,9 +6869,10 @@ This cannot be undone.`)) return;
                     </div>
                   </div>
 
-                  {/* Legend panels */}
-                  <div style={{ display:"grid", gridTemplateColumns:"auto 1fr 1fr", gap:12, marginTop:"1.25rem" }}>
-                    <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", minWidth:180 }}>
+                  {/* Legend panels — three in a row when they fit, then the guide and value scale with feasibility
+                      below, then one above the other */}
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:12, marginTop:"1.25rem" }}>
+                    <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"1 1 180px" }}>
                       <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 8px" }}>Quadrant guide</p>
                       {[
                         {l:"Pursue",      c:T.purple,bd:T.purpleBd,bg:T.purpleBg,d:"Low environmental effort, high feasibility"},
@@ -6679,7 +6899,7 @@ This cannot be undone.`)) return;
                       ))}
                     </div>
 
-                    <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px" }}>
+                    <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"2 1 220px" }}>
                       <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 10px" }}>Environmental Value (x-axis)</p>
                       {[
                         {v:5,l:"Major",      d:"Transformational environmental benefit; measurable at portfolio or regional scale."},
@@ -6698,7 +6918,7 @@ This cannot be undone.`)) return;
                       ))}
                     </div>
 
-                    <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px" }}>
+                    <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"2 1 220px" }}>
                       <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 10px" }}>Implementation Feasibility (y-axis)</p>
                       {[
                         {v:5,l:"Easy",         d:"Implementable with existing resources; no regulatory hurdles; quick payback."},
@@ -6737,153 +6957,6 @@ This cannot be undone.`)) return;
       {tab === "waste" && <WasteTab project={project} onChange={onChange} notify={notify}/>}
 
       {tab === "bat" && <BatTab project={project} onChange={onChange} notify={notify}/>}
-
-      {tab === "attendees" && (() => {
-        const sessions    = project.attendeeSessions || [];
-        const setSessions = (next) => onChange({ ...project, attendeeSessions: next });
-
-        const addSession = () => {
-          const today = new Date().toISOString().slice(0,10);
-          setSessions([...sessions, { id: Date.now().toString(), date: today, label:"", rows:[{ name:"", role:"" }] }]);
-        };
-
-        const updateSession = (sid, patch) =>
-          setSessions(sessions.map(s => s.id===sid ? {...s,...patch} : s));
-
-        const deleteSession = (sid) =>
-          setSessions(sessions.filter(s => s.id!==sid));
-
-        const addRow = (sid) =>
-          updateSession(sid, { rows:[...(sessions.find(s=>s.id===sid)?.rows||[]), { name:"", role:"" }] });
-
-        const updateRow = (sid, ri, field, val) =>
-          updateSession(sid, { rows: sessions.find(s=>s.id===sid).rows.map((r,i)=>i===ri?{...r,[field]:val}:r) });
-
-        const deleteRow = (sid, ri) => {
-          const sess = sessions.find(s=>s.id===sid);
-          if (sess.rows.length <= 1) return;
-          updateSession(sid, { rows: sess.rows.filter((_,i)=>i!==ri) });
-        };
-
-        const iw = { padding:"5px 8px", fontSize:12, borderRadius:5,
-          border:"1px solid "+T.border, background:T.bg, color:T.text,
-          fontFamily:T.sans, width:"100%" };
-
-        return (
-          <div>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"1.25rem" }}>
-              <div>
-                <h2 style={{ margin:"0 0 3px", fontSize:15, fontWeight:700, color:T.text }}>Attendees</h2>
-                <p style={{ margin:0, fontSize:12, color:T.muted }}>
-                  Record participants by session date. Each session can have different attendees.
-                </p>
-              </div>
-              <Btn variant="primary" onClick={addSession}>+ New session</Btn>
-            </div>
-
-            {sessions.length === 0 && (
-              <div style={{ padding:"3rem", textAlign:"center", background:T.surface, borderRadius:10,
-                border:"2px dashed "+T.border, color:T.muted }}>
-                <div style={{ fontSize:32, marginBottom:12 }}>👥</div>
-                <p style={{ fontSize:14, fontWeight:600, color:T.muted, margin:"0 0 6px" }}>No sessions yet</p>
-                <p style={{ fontSize:12, margin:"0 0 16px" }}>Create a session to start recording attendees by date.</p>
-                <Btn variant="primary" onClick={addSession}>+ New session</Btn>
-              </div>
-            )}
-
-            <div style={{ display:"flex", flexDirection:"column", gap:"1.25rem" }}>
-              {sessions.map((sess, si) => (
-                <div key={sess.id} style={{ background:T.surface, border:"1px solid "+T.border,
-                  borderRadius:10, overflow:"hidden" }}>
-
-                  {/* Session header */}
-                  <div style={{ padding:"10px 14px", background:T.surface2,
-                    borderBottom:"1px solid "+T.border,
-                    display:"flex", alignItems:"center", gap:10 }}>
-                    <span style={{ fontFamily:T.mono, fontSize:10, fontWeight:700, color:T.muted,
-                      textTransform:"uppercase", letterSpacing:"0.08em", flexShrink:0 }}>Session {si+1}</span>
-                    <input type="date" value={sess.date}
-                      onChange={e=>updateSession(sess.id,{date:e.target.value})}
-                      style={{ ...iw, width:140 }}/>
-                    <input value={sess.label} placeholder="Session label (optional, e.g. Sustainability Screening #1)"
-                      onChange={e=>updateSession(sess.id,{label:e.target.value})}
-                      style={{ ...iw, flex:1 }}/>
-                    <span style={{ fontFamily:T.mono, fontSize:10, color:T.faint, flexShrink:0 }}>
-                      {sess.rows.filter(r=>r.name).length} attendee{sess.rows.filter(r=>r.name).length!==1?"s":""}
-                    </span>
-                    {armedDelSession===sess.id
-                      ? <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
-                          <span style={{ fontFamily:T.mono, fontSize:11, color:T.red }}>Are you sure?</span>
-                          <Btn variant="danger" onClick={()=>{ armDelSession(null); deleteSession(sess.id); }}>Yes, delete</Btn>
-                          <Btn onClick={()=>armDelSession(null)}>Cancel</Btn>
-                        </div>
-                      : <button onClick={()=>armDelSession(sess.id)}
-                          style={{ fontSize:12, padding:"3px 8px", borderRadius:4,
-                            border:"1px solid "+T.border, background:"transparent",
-                            color:T.muted, cursor:"pointer" }}>Remove session</button>}
-                  </div>
-
-                  {/* Attendee table */}
-                  <div style={{ overflowX:"auto" }}>
-                    <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
-                      <thead>
-                        <tr style={{ background:T.surface2 }}>
-                          <th style={{ padding:"7px 12px", textAlign:"left", fontFamily:T.mono,
-                            fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase",
-                            letterSpacing:"0.07em", borderBottom:"1px solid "+T.border, width:"45%" }}>Name</th>
-                          <th style={{ padding:"7px 12px", textAlign:"left", fontFamily:T.mono,
-                            fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase",
-                            letterSpacing:"0.07em", borderBottom:"1px solid "+T.border }}>Role / Title</th>
-                          <th style={{ padding:"7px 12px", width:36,
-                            borderBottom:"1px solid "+T.border }}></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sess.rows.map((row, ri) => (
-                          <tr key={ri}
-                            style={{ borderBottom:"1px solid "+T.rowBd }}
-                            onMouseEnter={e=>e.currentTarget.style.background=T.surface2}
-                            onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
-                            <td style={{ padding:"5px 8px" }}>
-                              <input value={row.name} placeholder="Full name"
-                                onChange={e=>updateRow(sess.id,ri,"name",e.target.value)}
-                                style={{ ...iw }}/>
-                            </td>
-                            <td style={{ padding:"5px 8px" }}>
-                              <input value={row.role} placeholder="e.g. Environmental Engineer"
-                                onChange={e=>updateRow(sess.id,ri,"role",e.target.value)}
-                                style={{ ...iw }}/>
-                            </td>
-                            <td style={{ padding:"5px 8px", textAlign:"center" }}>
-                              <button onClick={()=>deleteRow(sess.id,ri)}
-                                disabled={sess.rows.length<=1}
-                                style={{ fontSize:13, padding:"2px 6px", borderRadius:4,
-                                  border:"1px solid "+T.border, background:"transparent",
-                                  color:sess.rows.length<=1?T.faint:T.red, cursor:sess.rows.length<=1?"default":"pointer",
-                                  opacity:sess.rows.length<=1?0.35:1 }}>×</button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Add row */}
-                  <div style={{ padding:"8px 14px", borderTop:"1px solid "+T.rowBd }}>
-                    <button onClick={()=>addRow(sess.id)}
-                      style={{ fontSize:11, padding:"4px 12px", borderRadius:5,
-                        border:"1px solid "+T.border, background:"transparent",
-                        color:T.muted, cursor:"pointer", fontFamily:T.sans }}>
-                      + Add attendee
-                    </button>
-                  </div>
-
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
 
       {tab === "changes" && (()=>{
         const now = new Date();
@@ -6984,16 +7057,49 @@ This cannot be undone.`)) return;
         );
       })()}
 
-      {tab === "settings" && (() => {
+      {/* ── Project info: the project's set-up, the first step of a screening. Its details with the project
+          file actions at their foot, then the workshop sessions and who attended, then on to Screening ── */}
+      {tab === "info" && (() => {
         // Collect existing contract names for datalist
         const existingContracts = [...new Set((allProjects||[]).map(p=>p.contract||"").filter(Boolean))];
         // Check if projectId is unique
         const idTaken = (allProjects||[]).some(p=>p.id!==project.id && p.projectId && p.projectId===(project.projectId||""));
+        // Importing a file replaces the whole project, so a project with any work in it asks first
+        const hasContent = projectHasWork(project);
+        const pickImport = file => { if (!file) return; if (hasContent) setPendingImport(file); else importProjectFile(file); };
+
+        const sessions    = project.attendeeSessions || [];
+        const setSessions = (next) => onChange({ ...project, attendeeSessions: next });
+        const addSession = () => {
+          const today = new Date().toISOString().slice(0,10);
+          const id = Date.now().toString();
+          setSessions([...sessions, { id, date: today, label:"", rows:[{ name:"", role:"" }] }]);
+          setFocusSession(id);
+        };
+        const updateSession = (sid, patch) =>
+          setSessions(sessions.map(s => s.id===sid ? {...s,...patch} : s));
+        const deleteSession = (sid) =>
+          setSessions(sessions.filter(s => s.id!==sid));
+        const addRow = (sid) =>
+          updateSession(sid, { rows:[...(sessions.find(s=>s.id===sid)?.rows||[]), { name:"", role:"" }] });
+        const updateRow = (sid, ri, field, val) =>
+          updateSession(sid, { rows: sessions.find(s=>s.id===sid).rows.map((r,i)=>i===ri?{...r,[field]:val}:r) });
+        const deleteRow = (sid, ri) => {
+          const sess = sessions.find(s=>s.id===sid);
+          if (sess.rows.length <= 1) return;
+          updateSession(sid, { rows: sess.rows.filter((_,i)=>i!==ri) });
+        };
+        const aw = { padding:"5px 8px", fontSize:12, borderRadius:5,
+          border:"1px solid "+T.border, background:T.bg, color:T.text,
+          fontFamily:T.sans, width:"100%" };
+        const th = { padding:"7px 12px", textAlign:"left", fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600,
+          color:T.muted, textTransform:"uppercase", letterSpacing:"0.07em", borderBottom:"1px solid "+T.border };
+
         return (
         <div>
           <Card style={{ marginBottom:"1rem" }}>
             <SectionLabel>Project details</SectionLabel>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
+            <div style={{ display:"grid", gridTemplateColumns:formCols(2, 220, 16), gap:"12px 16px" }}>
               <Fld label="Project name"><input value={project.name||""} onChange={e=>onChange({...project,name:e.target.value})} placeholder="Project name" style={iw}/></Fld>
               <Fld label="Project ID">
                 <div>
@@ -7021,48 +7127,144 @@ This cannot be undone.`)) return;
                 </select>
               </Fld>
             </div>
-          </Card>
-
-          <Card style={{ marginBottom:"1rem" }}>
-            <SectionLabel>Export &amp; Import</SectionLabel>
-            <p style={{ fontSize:12, color:T.muted, margin:"0 0 14px", lineHeight:1.65 }}>
-              Export this project to a <code style={{ fontFamily:T.mono, fontSize:11 }}>.envproject</code> file you can
-              back up, share, or transfer to another device. Import replaces all current project data with the file contents.
-            </p>
-            <div style={{ display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
-              <Btn variant="primary" onClick={exportProject}>↓ Export project</Btn>
-              <Btn onClick={exportPDF}>📄 Export PDF report</Btn>
-              {/* 📊 Export full report (Excel) — hidden for now */}
-              <label style={{ display:"inline-block", cursor:"pointer" }}>
-                <span style={{ fontSize:12, padding:"6px 14px", borderRadius:6,
-                  border:"1px solid "+T.border, background:T.surface2,
-                  color:T.muted, cursor:"pointer", fontFamily:T.sans, display:"inline-block", lineHeight:1 }}>
-                  ↑ Import project…
+            {/* The project file: back it up, replace it from a file, or delete the project */}
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap",
+                          marginTop:16, paddingTop:12, borderTop:"1px solid "+T.border }}>
+              {pendingImport ? (
+                <span style={{ display:"inline-flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                  <span style={{ fontSize:12, color:T.text }}>Replace this project with {pendingImport.name}?</span>
+                  <Btn variant="danger" onClick={()=>{ const f = pendingImport; setPendingImport(null); importProjectFile(f); }}>Replace</Btn>
+                  <Btn onClick={()=>setPendingImport(null)}>Cancel</Btn>
                 </span>
-                <input type="file" accept=".envproject,.json" style={{ display:"none" }}
-                  onChange={e=>{ importProjectFile(e.target.files[0]); e.target.value=""; }}/>
-              </label>
-              <span style={{ fontSize:11, color:T.muted }}>Accepts <code style={{ fontFamily:T.mono }}>.envproject</code> files exported from this app.</span>
+              ) : (
+                <>
+                  <Btn onClick={exportProject}>Export project</Btn>
+                  <label style={{ display:"inline-block", cursor:"pointer" }}>
+                    <span style={{ fontSize:12, padding:"7px 14px", borderRadius:6, fontWeight:500,
+                      border:"1px solid "+T.border, background:T.surface,
+                      color:T.text, cursor:"pointer", fontFamily:T.sans, display:"inline-block" }}>
+                      Import project…
+                    </span>
+                    <input type="file" accept=".envproject,.json" style={{ display:"none" }}
+                      onChange={e=>{ pickImport(e.target.files[0]); e.target.value=""; }}/>
+                  </label>
+                </>
+              )}
+              <span style={{ marginLeft:"auto" }}/>
+              {!confirmDelete
+                ? <Btn variant="danger" onClick={()=>setConfirmDelete(true)}>Delete project</Btn>
+                : (
+                  <span style={{ display:"inline-flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                    <span style={{ fontSize:12, color:T.red }}>Delete this project and all its entries?</span>
+                    <Btn variant="danger" onClick={onDelete}>Yes, delete permanently</Btn>
+                    <Btn onClick={()=>setConfirmDelete(false)}>Cancel</Btn>
+                  </span>
+                )
+              }
             </div>
           </Card>
 
-          <div style={{ padding:"1.25rem", borderRadius:8, background:T.redBg, border:"1px solid "+T.redBd }}>
-            <p style={{ fontFamily:T.mono, fontSize:10, fontWeight:500, color:T.red, margin:"0 0 6px", letterSpacing:"0.05em", textTransform:"uppercase" }}>Danger zone</p>
-            <p style={{ fontSize:12, color:T.muted, margin:"0 0 12px" }}>Deleting this project permanently removes all its aspects and opportunities. This cannot be undone.</p>
-            {!confirmDelete
-              ? <Btn variant="danger" onClick={()=>setConfirmDelete(true)}>Delete project</Btn>
-              : (
-                <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                  <span style={{ fontFamily:T.mono, fontSize:11, color:T.red }}>Are you sure?</span>
-                  <Btn variant="danger" onClick={onDelete}>Yes, delete permanently</Btn>
-                  <Btn onClick={()=>setConfirmDelete(false)}>Cancel</Btn>
+          {/* Workshop sessions: when the screening was held and who took part, the newest first */}
+          <Card style={{ marginBottom:"1rem" }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8,
+                          marginBottom: sessions.length ? 12 : 0 }}>
+              <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:500, color:T.muted,
+                          letterSpacing:"0.1em", textTransform:"uppercase", margin:0 }}>Workshop sessions</p>
+              <Btn onClick={addSession}>+ New session</Btn>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:"1rem" }}>
+              {sessions.map((sess, si) => ({ sess, si })).reverse().map(({ sess, si }) => (
+                <div key={sess.id} data-session={sess.id} style={{ border:"1px solid "+T.border, borderRadius:8, overflow:"hidden" }}>
+
+                  {/* Session header */}
+                  <div style={{ padding:"10px 14px", background:T.surface2, borderBottom:"1px solid "+T.border,
+                    display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+                    <span style={{ fontFamily:T.mono, fontSize:10, fontWeight:700, color:T.muted,
+                      textTransform:"uppercase", letterSpacing:"0.08em", flexShrink:0 }}>Session {si+1}</span>
+                    <input type="date" value={sess.date}
+                      onChange={e=>updateSession(sess.id,{date:e.target.value})}
+                      style={{ ...aw, width:140 }}/>
+                    <input value={sess.label} placeholder="Session label (optional)"
+                      onChange={e=>updateSession(sess.id,{label:e.target.value})}
+                      style={{ ...aw, flex:"1 1 160px", width:"auto", minWidth:0 }}/>
+                    <span style={{ fontFamily:T.mono, fontSize:10, color:T.faint, flexShrink:0 }}>
+                      {sess.rows.filter(r=>r.name).length} attendee{sess.rows.filter(r=>r.name).length!==1?"s":""}
+                    </span>
+                    {armedDelSession===sess.id
+                      ? <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+                          <span style={{ fontFamily:T.mono, fontSize:11, color:T.red }}>Are you sure?</span>
+                          <Btn variant="danger" onClick={()=>{ armDelSession(null); deleteSession(sess.id); }}>Yes, delete</Btn>
+                          <Btn onClick={()=>armDelSession(null)}>Cancel</Btn>
+                        </div>
+                      : <button type="button" onClick={()=>armDelSession(sess.id)}
+                          style={{ fontSize:12, padding:"3px 8px", borderRadius:4,
+                            border:"1px solid "+T.border, background:"transparent",
+                            color:T.muted, cursor:"pointer" }}>Remove session</button>}
+                  </div>
+
+                  {/* Attendee table */}
+                  <div style={{ overflowX:"auto" }}>
+                    <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
+                      <thead>
+                        <tr style={{ background:T.surface2 }}>
+                          <th style={{ ...th, width:"45%" }}>Name</th>
+                          <th style={th}>Role / Title</th>
+                          <th style={{ padding:"7px 12px", width:36, borderBottom:"1px solid "+T.border }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sess.rows.map((row, ri) => (
+                          <tr key={ri}
+                            style={{ borderBottom:"1px solid "+T.rowBd }}
+                            onMouseEnter={e=>e.currentTarget.style.background=T.surface2}
+                            onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                            <td style={{ padding:"5px 8px" }}>
+                              <input value={row.name} placeholder="Full name"
+                                onChange={e=>updateRow(sess.id,ri,"name",e.target.value)}
+                                style={{ ...aw }}/>
+                            </td>
+                            <td style={{ padding:"5px 8px" }}>
+                              <input value={row.role} placeholder="e.g. Environmental Engineer"
+                                onChange={e=>updateRow(sess.id,ri,"role",e.target.value)}
+                                style={{ ...aw }}/>
+                            </td>
+                            <td style={{ padding:"5px 8px", textAlign:"center" }}>
+                              <button type="button" onClick={()=>deleteRow(sess.id,ri)}
+                                disabled={sess.rows.length<=1} aria-label="Remove attendee"
+                                style={{ fontSize:13, padding:"2px 6px", borderRadius:4,
+                                  border:"1px solid "+T.border, background:"transparent",
+                                  color:sess.rows.length<=1?T.faint:T.red, cursor:sess.rows.length<=1?"default":"pointer",
+                                  opacity:sess.rows.length<=1?0.35:1 }}>×</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Add row */}
+                  <div style={{ padding:"8px 14px", borderTop:"1px solid "+T.rowBd }}>
+                    <button type="button" onClick={()=>addRow(sess.id)}
+                      style={{ fontSize:11, padding:"4px 12px", borderRadius:5,
+                        border:"1px solid "+T.border, background:"transparent",
+                        color:T.muted, cursor:"pointer", fontFamily:T.sans }}>
+                      + Add attendee
+                    </button>
+                  </div>
+
                 </div>
-              )
-            }
+              ))}
+            </div>
+          </Card>
+
+          {/* Set-up done: on to the guide-word checklists */}
+          <div style={{ display:"flex", justifyContent:"flex-end" }}>
+            <Btn variant="primary" onClick={()=>setTab("screening")}>Start screening →</Btn>
           </div>
         </div>
         );
       })()}
+      </div></div>
     </div>
   );
 }
@@ -7469,10 +7671,21 @@ function PortfolioView({ projects, onClose, onSelect }) {
 
 function Sidebar({ projects, activeId, onSelect, onNew, isDark, onToggleTheme, zoom, onZoom, onDuplicate,
                     onPortfolio, portfolioActive, onLegalRefs, legalRefsActive }) {
-  const [collapsed, setCollapsed] = useState(false);
+  // In a narrow window (the side pane) the sidebar starts as its 40 px rail and folds away again after
+  // a project is picked, so the project keeps the width
+  const narrow = () => typeof window !== "undefined" && window.innerWidth < 760;
+  const [collapsed, setCollapsed] = useState(narrow);
+  useEffect(() => {
+    let was = narrow();
+    const onResize = () => { const n = narrow(); if (n !== was) { was = n; setCollapsed(n); } };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const pick = id => { onSelect(id); if (narrow()) setCollapsed(true); };
+  const create = () => { onNew(); if (narrow()) setCollapsed(true); };
   if (collapsed) return (
     <div style={{ width:40, flexShrink:0, background:T.sbBg, display:"flex", flexDirection:"column",
-                   minHeight:"100vh", alignItems:"center", paddingTop:12, gap:8 }}>
+                   height:"100%", alignItems:"center", paddingTop:12, gap:8 }}>
       <div style={{ width:24, height:24, background:T.teal, borderRadius:4, display:"flex", alignItems:"center",
                      justifyContent:"center", flexShrink:0, marginBottom:4 }}>
         <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
@@ -7480,15 +7693,22 @@ function Sidebar({ projects, activeId, onSelect, onNew, isDark, onToggleTheme, z
           <path d="M7 4v3.5l2 1.5" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
         </svg>
       </div>
-      <button className="hit" onClick={()=>setCollapsed(false)} title="Expand sidebar"
+      <button className="hit" onClick={()=>setCollapsed(false)} title="Expand sidebar" aria-label="Expand sidebar"
         style={{ background:"transparent", border:"none", cursor:"pointer", color:T.sbMuted,
                  fontSize:16, lineHeight:1, padding:"6px 8px" }}>
         ›
       </button>
+      <button type="button" className="hit" onClick={onNew} title="New project" aria-label="New project"
+        style={{ width:26, height:26, display:"flex", alignItems:"center", justifyContent:"center", padding:0,
+                 background:T.teal, border:"none", borderRadius:"50%", cursor:"pointer", color:"#fff" }}>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+        </svg>
+      </button>
     </div>
   );
   return (
-    <div style={{ width:215, flexShrink:0, background:T.sbBg, display:"flex", flexDirection:"column", minHeight:"100vh" }}>
+    <div style={{ width:215, flexShrink:0, background:T.sbBg, display:"flex", flexDirection:"column", height:"100%" }}>
       <div style={{ padding:"16px 16px 12px", borderBottom:"1px solid "+T.sbBd }}>
         <div style={{ display:"flex", alignItems:"center", gap:9, marginBottom:10 }}>
           <div style={{ width:26, height:26, background:T.teal, borderRadius:5, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
@@ -7508,8 +7728,15 @@ function Sidebar({ projects, activeId, onSelect, onNew, isDark, onToggleTheme, z
             ‹
           </button>
         </div>
+        {/* A project starts here, so its button leads the sidebar */}
+        <button type="button" onClick={create}
+          style={{ width:"100%", marginTop:8, padding:"8px 10px", borderRadius:5, border:"none",
+                   background:T.teal, color:"#fff", fontFamily:"var(--sans,system-ui)", fontSize:12, fontWeight:600,
+                   cursor:"pointer" }}>
+          + New project
+        </button>
         <button onClick={onPortfolio}
-          style={{ width:"100%", marginTop:8, padding:"6px 10px", borderRadius:5,
+          style={{ width:"100%", marginTop:10, padding:"6px 10px", borderRadius:5,
                    border:"1px solid "+(portfolioActive?"var(--teal-bd)":"var(--sb-bd)"),
                    background:portfolioActive?"var(--teal)":"transparent",
                    color:portfolioActive?"#fff":"var(--sb-muted)",
@@ -7547,8 +7774,9 @@ function Sidebar({ projects, activeId, onSelect, onNew, isDark, onToggleTheme, z
             <div key={p.id} style={{ position:"relative", marginBottom:1 }}
               onMouseEnter={e=>{ const btn=e.currentTarget.querySelector(".dup-btn"); if(btn)btn.style.opacity="1"; }}
               onMouseLeave={e=>{ const btn=e.currentTarget.querySelector(".dup-btn"); if(btn)btn.style.opacity="0.35"; }}>
-              <button onClick={()=>onSelect(p.id)}
-                style={{ width:"100%", textAlign:"left", padding:"8px 10px", borderRadius:6,
+              {/* the right padding keeps the name and its badge clear of the duplicate button laid over the row */}
+              <button onClick={()=>pick(p.id)}
+                style={{ width:"100%", textAlign:"left", padding:"8px 36px 8px 10px", borderRadius:6,
                          cursor:"pointer", fontFamily:T.sans, border:"1px solid transparent",
                          background: isActive ? T.sbBg2 : "transparent",
                          borderColor: isActive ? T.sbBd : "transparent" }}>
@@ -7580,13 +7808,6 @@ function Sidebar({ projects, activeId, onSelect, onNew, isDark, onToggleTheme, z
         })}
       </div>
       <div style={{ padding:"8px", borderTop:"1px solid "+T.sbBd }}>
-        <button onClick={onNew}
-          style={{ width:"100%", padding:"7px", borderRadius:6, border:"1px dashed "+T.sbBd, marginBottom:6,
-                   background:"transparent", color:T.sbFaint, fontFamily:T.mono, fontSize:11, cursor:"pointer" }}
-          onMouseEnter={e=>{e.currentTarget.style.borderColor=T.teal;e.currentTarget.style.color=T.teal;}}
-          onMouseLeave={e=>{e.currentTarget.style.borderColor="var(--sb-bd)";e.currentTarget.style.color="var(--sb-faint)";}}>
-          + New project
-        </button>
         <div style={{ display:"flex", gap:4 }}>
           {[[0.8,"80"],[0.9,"90"],[1.0,"100"],[1.1,"110"],[1.2,"120"]].map(([val,label]) => (
             <button key={val} onClick={()=>onZoom(val)} title={"Zoom "+label+"%"}
@@ -10129,7 +10350,7 @@ export default function App() {
         setSaveError(null);
       } catch (err) {
         console.error("env-toolkit: failed to save", err);
-        setSaveError("Your most recent changes could NOT be saved to this browser. Export this project now (Settings → ↓ Export project) to avoid losing work.");
+        setSaveError("Your most recent changes could NOT be saved to this browser. Export this project now (Project info → Export project) to avoid losing work.");
       }
     }, 300);
     try { localStorage.setItem("env-zoom", String(zoom)); } catch {}
@@ -10207,12 +10428,14 @@ export default function App() {
         </button>
       </div>
     )}
-    <div style={{ display:"flex", minHeight:"100vh", fontFamily:T.sans, color:T.text, background:T.bg }}>
+    {/* A fixed-height frame: the sidebar and the main column each scroll inside it, so bars and save rows
+        inside the project view can stay in view */}
+    <div style={{ display:"flex", height:"100vh", fontFamily:T.sans, color:T.text, background:T.bg }}>
       <Sidebar projects={projects} activeId={activeId} onSelect={setActiveId} onNew={createProject}
                isDark={isDark} onToggleTheme={toggleTheme} zoom={zoom} onZoom={handleZoom} onDuplicate={duplicateProject}
                onPortfolio={()=>{ setShowPortfolio(v=>!v); setShowLegalRefs(false); }} portfolioActive={showPortfolio}
                onLegalRefs={()=>{ setShowLegalRefs(v=>!v); setShowPortfolio(false); }} legalRefsActive={showLegalRefs}/>
-      <div style={{ flex:1, overflowX:"hidden", display:"flex", flexDirection:"column", zoom }}>
+      <div style={{ flex:1, minWidth:0, minHeight:0, overflow:"hidden", display:"flex", flexDirection:"column", zoom }}>
         {logRepairNote && (
           <div role="status" style={{ display:"flex", alignItems:"center", gap:12, justifyContent:"space-between",
                       padding:"8px 20px", background:T.tealBg, borderBottom:"1px solid "+T.tealBd,
@@ -10255,18 +10478,8 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <div style={{ flex:1, display:"flex", flexDirection:"column" }}>
-            <div style={{ padding:"14px 20px 0", background:T.surface, borderBottom:"1px solid "+T.border }}>
-              <div style={{ display:"flex", alignItems:"baseline", gap:10, marginBottom:0 }}>
-                <h1 style={{ fontSize:17, fontWeight:600, margin:0, fontFamily:T.sans, color:T.text }}>
-                  {active.name || <span style={{ color:T.muted, fontStyle:"italic" }}>Unnamed project</span>}
-                </h1>
-                {active.company && <span style={{ fontSize:12, color:T.muted }}>{active.company}</span>}
-              </div>
-            </div>
-            <div style={{ flex:1, overflow:"auto" }}>
-              <ProjectView key={active.id} project={active} allProjects={projects} onChange={updateProject} onDelete={()=>deleteProject(active.id)} initialTab={active.id===newProjectId?"settings":undefined}/>
-            </div>
+          <div style={{ flex:1, minHeight:0, display:"flex", flexDirection:"column" }}>
+            <ProjectView key={active.id} project={active} allProjects={projects} onChange={updateProject} onDelete={()=>deleteProject(active.id)} initialTab={active.id===newProjectId?"info":undefined}/>
           </div>
         )}
       </div>
