@@ -7,10 +7,32 @@ A browser-based environmental management toolkit for EPCIC and engineering proje
 ## Project management
 
 ### Multi-project workspace
-- Create, rename and delete projects from the left sidebar
+- **+ New project** leads the left sidebar, under the app name; duplicate a project from its row in the list, and rename or delete it in **Project info**
 - Each project is fully self-contained: risks, opportunities, waste data, attendees, changelog and footprint
 - Projects are grouped by **contract name** in the Portfolio Overview
 - `projectId` field for document-control numbering (separate from the internal UUID)
+
+### Workspace layout
+A project reads left to right in the order a screening is run. Nine tabs under the project header, each opened in one click:
+
+| Step | Holds |
+|---|---|
+| **Project info** | Project details with the project file actions, the workshop sessions, and **Start screening →** |
+| **Screening** | The guide-word checklists: Risks · Opportunities · Legal references |
+| **Risks** | The risk register and matrix |
+| **Opportunities** | The opportunity register and matrix |
+| **Environmental Budget** | Scope 3 Cat 1 embodied carbon from MTO / MEL workbooks |
+| **Waste Handling** | The waste stream register |
+| **BAT** | The best-available-techniques checklist, topic by topic |
+| **Dashboard** | The project summary: KPI strip and summary panels |
+| **Changes** | The change log |
+
+- **Header**, on every step: the project name, then its ID · company · type · phase as plain text, and **Export PDF report** at the right
+- The step tabs carry counts: Screening shows guide-word rows addressed out of all rows (an entry made or the row skipped), Risks and Opportunities their number of entries
+- A project with entries opens on **Dashboard**; a new or empty project opens on **Project info**
+- The header and step tabs stay put and only the step's content scrolls, so Screening's list switch and every form's Save row stay in view
+- In a window narrower than 760 px the sidebar starts as its 40 px rail, with **+** for a new project, and folds away again after a project is picked
+- The tabs sit in two blocks, Project info to Opportunities and Environmental Budget to Changes. A narrow window wraps the second block onto a row of its own (at 587 px with the rail); a wide one shows all nine on one row. A block too wide for the window on its own (a narrow window with the sidebar open) wraps inside itself
 
 ### Project types and phases
 - **Types:** Offshore O&G · Onshore Infrastructure · Industrial / Process
@@ -18,15 +40,15 @@ A browser-based environmental management toolkit for EPCIC and engineering proje
 
 ### Data persistence
 - All data stored in `localStorage` under a single JSON key
-- **↓ Export project** — saves everything as a `.envproject` file (plain JSON, human-readable, version-control friendly)
-- **↑ Import project** — loads a `.envproject` file back into the current slot; validates format before overwriting; preserves the slot's internal ID
-- **📄 Export PDF report** — opens a print-ready A4 landscape HTML page in a new tab via Blob URL (works through popup blockers; falls back to downloading a `.html` file if the tab is still blocked)
+- **Export project** (Project info) — saves everything as a `.envproject` file (plain JSON, human-readable, version-control friendly)
+- **Import project…** (Project info) — loads a `.envproject` file back into the current slot; validates format before overwriting; preserves the slot's internal ID. A project with any work in it (register entries, workshop sessions, edited waste streams, the budget, BAT answers, Screening skips or notes) asks first: "Replace this project with <file>?" · Replace · Cancel
+- **Export PDF report** (header, every step) — opens a print-ready A4 landscape HTML page in a new tab via Blob URL (works through popup blockers; falls back to downloading a `.html` file if the tab is still blocked)
 
 ---
 
 ## Dashboard
 
-High-level project summary — not a data table.
+High-level project summary — not a data table — on the **Dashboard** tab. In a narrow window its four boxes sit two by two and its two summary columns stack.
 
 ### KPI strip (4 boxes)
 | Box | Value |
@@ -64,9 +86,11 @@ Structured guide-word screening to systematically identify risks and opportuniti
 - Progress bar: added / skipped / remaining per category and overall
 - Clicking the circle on a row opens the risk form with the guide word's aspect text; the row's sub-category fills the **Activity area** and its hint shows as the **Guide words**. The **description** (potential environmental impact) starts empty and is required, and all scoring starts unset. A new risk starts with neither **Action** nor **Info** chosen; Save needs one
 - A registered row shows one reference chip per entry; clicking the row or a chip opens that entry's form, as the Risks register does. **Back**, **Cancel** or **Save** return to Screening as it was left: the same list and open categories, with that row in view. **+** adds another entry under the same guide word
+- A checklist form opens at its top with the cursor in the description. The Screening bar (Risks · Opportunities · Legal references, and **← Back to guide** while a form is open) stays at the top, and the form's Save row stays at the bottom. **Save**, **← Back to guide** and **Cancel** return to the checklist with the row the form came from in view
 
 ### Opportunity screening
-- Scope-based prompts: Scope 1 (direct), Scope 2 (energy / system), Scope 3 (materials, transport, lifecycle, re-use)
+- Scope-based prompts: Scope 1 (direct), Scope 2 (energy / system), Scope 3 (materials, chemicals, lifecycle, re-use / re-cycle, waste, transport, remote / automated). **Re-use / Re-cycle** is one row; an entry saved from the former Re-cycle row shows on it, with its scope and guide words, and a stored "Scope 3 — Re-use" or "Scope 3 — Re-cycle" type shows as the merged option
+- Besides the template's guide words, 13 guide words summarise the "Eight levers across the lifecycle" table (low-carbon temporary power, site mobility, energy-efficient design, low-carbon materials, supplier data, lower-emission fabrication, carbon-informed scope decisions, carbon per prefab package). They appear in the guide-words popups and the opportunity form, not in the Disciplines & phases table, because the levers table gives no disciplines or phases
 - Each prompt opens the opportunity form with its type and the relevant GHG saving lines; the **description** starts empty and is required, and all scoring starts unset
 - **Guide words** — a small **i** after each row's label; hovering or focusing it shows that category's guide words from the "Sustainability opportunities" sheet of the screening template (S-TPL-022). Escape or a click elsewhere closes it; a click on the **i** keeps it open (touch screens). It opens above the row when there is more room there and stays inside the visible part of the list, scrolling if the list is short
 - **Opportunity sub-descriptions always stay visible** after registration (same treatment as risk hints)
@@ -143,6 +167,7 @@ Save stays disabled until the description is filled in, and for an Action risk a
 - The **Not scored** filter lists every aspect still missing C or P, including one that a legal or client/stakeholder requirement already makes Significant (it shows under both filters)
 - Row left-border coloured by environmental category
 - Bulk select → bulk delete or bulk status change. Bulk **Action** leaves out any selected risk that lacks what an Action risk needs (description, C, P, key control measure, owner) and names it
+- An empty register shows **Open Screening**
 
 ### Risk Matrix (embedded in Risks tab)
 - 5×5 Consequence × Probability grid
@@ -171,10 +196,10 @@ Save stays disabled until the description is filled in, and for an Action risk a
 - **Guide words** — the template's guide words for the opportunity's category, shown beside the description. The description is required and starts empty
 - Owner
 - The saving estimate is **quantitative only**. Qualitative phases can no longer be added or edited; notes saved by earlier versions stay visible, read-only
-- **Savings estimate** — quantitative saving phases. A phase's table shows the rows for the opportunity's type (every row for a type without a scope). **+ Add row from the full table**, under the table, adds any other row, listed by scope, to the phase being edited, and **+ Add full table** beside it adds all the rest at once; an added row shows in its scope's group and carries into the next phase. Both disappear when every row is shown. An added row has an **×** to take it out again (a second click confirms), which clears its numbers. Custom rows can no longer be added; ones saved earlier show in their scope's group whenever that group is shown, and can be edited or removed there. Any row shown takes a value, also in a phase saved by an earlier version that holds only the rows that had numbers. Under the table, one line gives the fixed conversion factors. The full table:
+- **Savings estimate** — quantitative saving phases. A phase's table shows the rows for the opportunity's type (every row for a type without a scope). **+ Add row from the full table**, under the table, adds any other row, listed by scope, to the phase being edited, and **+ Add full table** beside it adds all the rest at once; an added row shows in its scope's group and carries into the next phase. Both disappear when every row is shown. An added row has an **×** to take it out again (a second click confirms), which clears its numbers; **− Remove added rows** does the same for every added row at once (a second click, "Sure? Remove n rows", confirms), leaving the type's own rows and their numbers. Custom rows can no longer be added; ones saved earlier show in their scope's group whenever that group is shown, and can be edited or removed there. Any row shown takes a value, also in a phase saved by an earlier version that holds only the rows that had numbers. Under the table, one line gives the fixed conversion factors. The Scope column is always shown, and each scope's label carries a short description (a fuller one on hover): Scope 1 *direct emissions*, Scope 2 *indirect: purchased energy*, Scope 3 Cat 1 *value chain: purchased goods & services*, Scope 3 Cat 4 *value chain: upstream transport*. The full table:
   - Scope 1: CO₂ · NOₓ · CH₄ · nmVOC · Other (e.g. chemicals) · Other (e.g. refrigerants / GWP gases) · Other
   - Scope 2: Reduction in energy consumption (kWh, EF 0.57 kgCO₂e/kWh)
-  - Scope 3 Cat 1: reuse of material and simplified design, each for steel and for other material
+  - Scope 3 Cat 1: reuse of material (steel, other material), then simplified design (steel, other material)
   - Scope 3 Cat 4: material · added / modified systems needed
 
 ### Priority scoring
@@ -191,7 +216,7 @@ Save stays disabled until the description is filled in, and for an Action risk a
 ### Opportunity table
 - Columns: Ref · Phase · Type · Description · Score · Priority (quadrant label, or Not scored) · GHG saving · Materiality · Created · Modified
 - No status column (status removed from opportunities)
-- Sortable, bulk delete. No search box and no add button — opportunities are added from the Screening tab
+- Sortable, bulk delete. No search box and no add button — opportunities are added from the Screening tab; an empty register shows **Open Screening**
 - Opportunities without an environmental value or feasibility are not plotted on the matrix; a line under it says how many
 
 ### Opportunity Priority Matrix (embedded in Opportunities tab)
@@ -264,21 +289,36 @@ Waste Fraction · Product / Material · Construction / Installation · Start-up 
 
 ---
 
-## Attendees
+## Project info
 
-Workshop session log.
+The project's set-up, the first step. It saves as you type.
 
-- Each **session** has a date picker, optional label (e.g. "Sustainability Screening #1"), and its own attendee table
+### Project details
+Project name · Project ID (flagged when another project uses the same ID) · Company · Contract / portfolio (with the contracts of other projects to pick from) · Project type · Current phase. Two columns, one in a narrow window.
+
+At the foot of the card:
+
+| Button | Description |
+|---|---|
+| Export project | Downloads `.envproject` JSON — full project backup |
+| Import project… | Loads a `.envproject` file; validates before overwriting. A project with entries or sessions asks "Replace this project with <file>?" first |
+| Delete project | Permanently deletes the project, after "Delete this project and all its entries?" · Yes, delete permanently · Cancel |
+
+### Workshop sessions
+- **+ New session** adds a session dated today, shown first, with the cursor in its first name
+- Each **session** has a date picker, optional label, and its own attendee table; the newest session is listed first, each keeping its number
 - Columns: Name · Role / Title; rows added and removed individually
 - Attendee count shown per session header; minimum 1 row maintained
-- Sessions can be removed entirely
+- Sessions can be removed (two-step)
 - Data persists in `project.attendeeSessions`
+
+**Start screening →** at the end of the page opens Screening.
 
 ---
 
 ## Changes (Changelog)
 
-Automatically-maintained audit trail.
+Automatically-maintained audit trail, in the **Changes** tab.
 
 - Every add / edit / delete of an aspect or opportunity writes an entry with timestamp, action type, detail text, and per-field before → after values. A risk edit logs, among others, its status, legal requirement, client/stakeholder requirement, reference, key control measure and owner
 - Environmental budget pins are also logged
@@ -288,26 +328,9 @@ Automatically-maintained audit trail.
 
 ---
 
-## Settings
-
-### Project details
-Name · Project ID · Company · Contract · Type · Phase · Description
-
-### Export & Import
-| Button | Description |
-|---|---|
-| ↓ Export project | Downloads `.envproject` JSON — full project backup |
-| ↑ Import project… | Loads `.envproject` file; validates before overwriting |
-| 📄 Export PDF report | Opens print-ready HTML report via Blob URL (popup-blocker resistant; falls back to `.html` download if needed) |
-
-### Danger zone
-Permanently delete project (with confirmation).
-
----
-
 ## PDF Report
 
-A4 landscape, full-colour (`print-color-adjust: exact`), opened via Blob URL.
+A4 landscape, full-colour (`print-color-adjust: exact`), opened via Blob URL from **Export PDF report** in the project header, on every step.
 
 ### Structure
 1. **Header** — project name, ID, company, contract, type, phase, report date
@@ -345,7 +368,11 @@ Cross-project view from the sidebar.
 - **Light / dark mode** toggle; persists to `localStorage`
 - **Zoom** — 5 levels (80–120%); persists across sessions
 - **CSS variable token system** — all colours derive from a single theme object (`T`); dark mode swaps the same tokens
-- Tabs: Dashboard · Screening · Risks · Opportunities · Environmental Budget · Waste Handling · BAT · Attendees · Changes · Settings
+- Project tabs: Project info · Screening · Risks · Opportunities · Environmental Budget · Waste Handling · BAT · Dashboard · Changes; see [Workspace layout](#workspace-layout)
+- **Narrow windows** (a side pane, the sidebar open, zoom up to 120%): nothing runs off the right edge; only the two matrices and the register tables scroll sideways, inside their own boxes
+  - **Waste Handling** — the five number cards sit five, three, two or one to a row, each wide enough for its figure on one line; the hierarchy funnel and the diversion panel stack
+  - **BAT** — below about 720 px the topic list moves above the requirements, about five topics high; the number tiles and a requirement's answer buttons and fields wrap
+  - **Risks / Opportunities** — the three legend panels sit three in a row, then two and one, then one above the other
 
 ---
 
