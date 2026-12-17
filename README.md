@@ -173,9 +173,13 @@ Save stays disabled until the description is filled in, and for an Action risk a
 - 5×5 Consequence × Probability grid
 - Plain **number axes** (1–5) matching the opportunity matrix — no C/P prefix
 - Cell colours: red (Significant) · amber (Medium) · green (Low); score in corner
-- **Dots:** 14 px solid circles — red / amber / green for Action status, grey and faded for Info status; click-to-edit
+- **Each aspect is a ring** (36 px) with its short ref in the centre (e.g. 014 for ASP-014); click a ring to open the aspect:
+  - ring colour = the aspect's significance, in the same traffic light as the opportunity rings: red Significant · amber Medium · green Low
+  - a dashed ring is Info (no action), with a grey ref
+  - a corner dot marks a legal or client/stakeholder requirement. Either one makes the aspect significant whatever its cell, so a red ring can sit in an amber cell
+- Cells are 82 px, room for two rings side by side; a cell with more grows taller, and its row with it. The matrix is 500 px wide, so it fits a 587 px pane with the sidebar collapsed
 - **Three legend panels below the grid:**
-  - Zone key + dot colour guide (Significant / Medium / Low; Action / Info)
+  - Zone key + ring key (Significant / Medium / Low, then Info and the requirement dot below a rule) and what the centre shows
   - Consequence levels: 1 Negligible → 5 Catastrophic, each with full description
   - Probability levels: 1 Very unlikely (0–1%) → 5 Very likely (50–100%), each with description
 
@@ -189,9 +193,9 @@ Save stays disabled until the description is filled in, and for an Action risk a
 - Description, environmental benefit, business benefit, technical benefit
 - **Materiality (CSRD)** — three buttons like the risk form's Action / Info switch: **Inside-out** (positive impact on environment, teal), **Outside-in** (financial / business benefit, blue), **Both** (purple; a new opportunity's choice), in the register's colours. The full option text is stored as before. A value saved outside the three (the demo's "Environmental") shows as a fourth, chosen button until another is picked
 - **Environmental Value (1–5):** dropdown — 1 Negligible · 2 Minor · 3 Moderate · **4 Significant** · **5 Major**
-- **Business Value (1–5):** dropdown — 1 No benefit · 2 Low · 3 Moderate · **4 High** · **5 Strategic**
+- **Business Value (1–5):** dropdown — 1 None or negative · 2 Low · 3 Moderate · **4 High** · **5 Strategic**. 1 covers both no benefit to the business and a net cost or downside to it
 - **Feasibility (1–5):** dropdown — 1 Very difficult · 2 Difficult · 3 Moderate · **4 Achievable** · **5 Easy**
-- All three scores start unset (**—**). The score reads **N/A** until all three are chosen; the priority reads **Not scored** until Environmental Value and Feasibility are chosen (Business Value only feeds the score and the dot size), the same rule the matrix and the PDF use
+- All three scores start unset (**—**). The score reads **N/A** until all three are chosen; the priority reads **Not scored** until Environmental Value and Feasibility are chosen (Business Value only feeds the score and the ring), the same rule the matrix and the PDF use
 - **Phase** — the same EPCIC phase chips as the risk form
 - **Guide words** — the template's guide words for the opportunity's category, shown beside the description. The description is required and starts empty
 - Owner
@@ -223,10 +227,16 @@ Save stays disabled until the description is filled in, and for an Action risk a
 - 5×5 grid: Environmental Value (x-axis, 1–5) × Feasibility (y-axis, 1–5)
 - "ENVIRONMENTAL VALUE →" label at the **top edge**; plain number axes — no prefix labels
 - Quadrant colours: 🟣 Pursue (purple) · 🟢 Quick win (green) · 🔵 Plan (blue) · ⬜ Deprioritize (grey)
-- **Dot size** encodes Business Value: small = 1–2, medium = 3, large = 4–5
+- **Each opportunity is a ring** (36 px) on its quadrant zone, so all three scores show at once:
+  - position = Environmental Value × Feasibility, as before
+  - the ring's five arcs show Business Value: one filled arc per point, as a traffic light — green High and Strategic (4–5) · amber Moderate (3) · red Low (2). Grey marks None or negative (1), set apart from the traffic light. A ring without a Business Value has no filled arcs
+  - the centre shows the short ref (e.g. 009 for OPP-009). The Score is in the ring's tooltip and in the form
+  - click a ring to open the opportunity
+- The ring colours are shared with the risk matrix (`--ring-*` in `public/index.html` and the PDF stylesheet), stepped in lightness so colour-blind readers can tell them apart
+- Cells are 88 px, room for four rings, two by two; a cell with more grows taller, and its row with it
 - Threshold for "high" on each axis: ≥ 4 (giving a 2×3 / 3×2 balanced quadrant split)
 - **Three legend panels below the grid:**
-  - Quadrant guide + dot size key
+  - Quadrant guide + ring key: a ring for each Business Value, 5 down to 1 (None or negative below a rule), Not scored, and what the centre shows
   - Environmental Value scale (1 Negligible → 5 Major, described)
   - Feasibility scale (1 Very difficult → 5 Easy, described)
 
@@ -336,8 +346,8 @@ A4 landscape, full-colour (`print-color-adjust: exact`), opened via Blob URL fro
 1. **Header** — project name, ID, company, contract, type, phase, report date
 2. **KPI boxes** — All aspects · Significant · Action risks · Opportunities (4-box grid)
 3. **Matrices** (side by side)
-   - Environmental Risk Matrix (5×5, plain number axes, coloured dots)
-   - Opportunity Priority Matrix (5×5, Environmental Value × Feasibility, dot size = Business Value)
+   - Environmental Risk Matrix (5×5, plain number axes, the same significance rings with the ref inside)
+   - Opportunity Priority Matrix (5×5, Environmental Value × Feasibility, the same Business Value rings with the ref inside)
 4. **Environmental Budget** — MTO / MEL / Manual / Combined cards (shown only if the dashboard has budget entries)
 5. **Risk Register table** — Ref · Aspect · Area · Phase · Significance (or Not scored) · Status (no score columns)
 6. **Opportunity Register table** — Ref · Phase · Type · Description · Priority (quadrant, or Not scored) · GHG saving · Materiality (no score column)
@@ -345,8 +355,8 @@ A4 landscape, full-colour (`print-color-adjust: exact`), opened via Blob URL fro
 Unscored aspects and opportunities are listed in the tables but not plotted on the matrices.
 7. **Footer** — toolkit name, project name, date
 8. **Appendix — Matrix Legends:**
-   - *Risk Matrix:* Zone key · Consequence levels (1–5 with descriptions) · Probability levels (1–5 with ranges)
-   - *Opportunity Matrix:* Quadrant guide · Environmental Value scale · Feasibility scale
+   - *Risk Matrix:* Zone key and ring key · Consequence levels (1–5 with descriptions) · Probability levels (1–5 with ranges)
+   - *Opportunity Matrix:* Quadrant guide and ring key · Environmental Value scale · Feasibility scale
 
 ### Printing
 Click **🖨 Print / Save as PDF** in the top-right of the report window, then choose "Save as PDF" as the destination. All background colours print because `print-color-adjust: exact` is set on every element.
