@@ -1080,11 +1080,11 @@ function calcOppScore(o) { return (o.envValue||0)*(o.bizValue||0)*(o.feasibility
 // "Scored" = the item has both axes of its matrix, so it can be plotted and ranked. Every matrix,
 // register cell, filter and the PDF use these two, so they never disagree about what is unscored.
 // A risk needs a consequence and a probability; an opportunity needs an environmental value and a
-// feasibility (business value only sizes its dot and feeds the numeric Score).
+// feasibility (business value only fills its ring and feeds the numeric Score).
 const isAspectScored = a => calcScore(a) !== null;
 const isOppScored    = o => !!(o.envValue && o.feasibility);
 // The one priority vocabulary: quadrant label + its colors travel together (D7).
-// calcOppScore stays as the numeric Score column / dot-size input; it no longer names priority.
+// calcOppScore stays as the numeric Score column; it no longer names priority.
 function oppQuadrant(o) {
   if (!isOppScored(o)) return { label:"Not scored", c:T.muted, bg:T.surface2, bd:T.border, rank:-1 };
   const hE = o.envValue >= 4, hF = o.feasibility >= 4;
@@ -1093,6 +1093,113 @@ function oppQuadrant(o) {
   if (hE && !hF) return { label:"Plan",         c:T.blue,   bg:T.blueBg,   bd:T.blueBd,   rank:1 };
   return                { label:"Deprioritize", c:T.slate,  bg:T.slateBg,  bd:T.slateBd,  rank:0 };
 }
+// Rings in the risk and opportunity matrices (the user's design artboards R and E). Each item is a 36 px ring with its
+// short ref in the centre. Both matrices share one traffic light with its own variables (--ring-*, in index.html and the
+// PDF stylesheet): in the light theme the text colours are too close for colour-blind readers, so the rings use steps
+// spaced in lightness. Colours go through currentColor so the theme variables work in every browser, and each ring sits
+// on a surface-coloured disc so it reads the same on every zone. Each ring is drawn twice, as JSX for the app and as
+// markup for the PDF report; a ring without a label is a key swatch
+const shortRef = ref => String(ref || "").replace(/^(?:OPP|ASP)-?/i, "");           // "OPP-009" → "009"
+// The ref in the centre, squeezed to fit the disc when it runs past three characters
+const ringFit = s => s.length > 3 ? { textLength:22, lengthAdjust:"spacingAndGlyphs" } : {};
+/** @param {{ s: string, color: string }} props */
+function RingLabel({ s, color }) {
+  return (
+    <text x="18" y="21.5" textAnchor="middle" fontSize="10" fontWeight="600" fill="currentColor" {...ringFit(s)}
+      style={{ color, fontVariantNumeric:"tabular-nums" }}>{s}</text>
+  );
+}
+const ringLabelSvg = (s, color) => '<text x="18" y="21.5" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor"'
+  + (s.length > 3 ? ' textLength="22" lengthAdjust="spacingAndGlyphs"' : '')
+  + ' style="color:'+color+';font-variant-numeric:tabular-nums">'
+  + s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + '</text>';
+
+// Business value (1–5). In the opportunity matrix each ring has five arcs: the filled arcs count the business value, in
+// the traffic light for 2–5 with 1 (no benefit to the business, or a cost to it) set apart in grey. A ring without a
+// business value has no filled arcs. The matrix, its key, the PDF copy and the form's choices all read from here
+const BIZ_VALUE_LABELS = { 1:"None or negative", 2:"Low", 3:"Moderate", 4:"High", 5:"Strategic" };
+// The key lists every value, 5 down to 1; a rule above 1 sets it apart from the traffic light
+const BIZ_VALUE_KEY = [5, 4, 3, 2, 1].map(v => ({ v, l: v + " " + BIZ_VALUE_LABELS[v], apart: v === 1 }));
+const bizValueOf    = o => Math.min(5, Math.max(0, parseInt(o.bizValue) || 0));   // 0 = not scored
+const bizValueColor = v => v >= 4 ? "var(--ring-green)" : v === 3 ? "var(--ring-amber)" : v === 2 ? "var(--ring-red)"
+                         : v === 1 ? "var(--ring-grey)" : null;                     // null = not scored
+const bizValueWords = v => v ? v + " " + BIZ_VALUE_LABELS[v] : "not scored";
+// Ring geometry, in a 36-unit box: radius 15, five arcs of 18% of the circle with 2% gaps, drawn as dashes that
+// start at 12 o'clock. ringDash(n) draws n arcs and leaves the rest of the circle empty; --ring-track is the empty arcs
+const RING_C   = 2 * Math.PI * 15;
+const RING_ARC = +(RING_C * 0.18).toFixed(2), RING_GAP = +(RING_C * 0.02).toFixed(2);
+const ringDash = n => Array.from({ length: n }, (_, i) => RING_ARC + " " +
+  (i < n - 1 || n === 5 ? RING_GAP : +(RING_C - n * RING_ARC - (n - 1) * RING_GAP).toFixed(2))).join(" ");
+/** @param {{ bv: number, label?: string, size?: number }} props */
+function BizRing({ bv, label, size = 36 }) {
+  const c = bizValueColor(bv);
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true" style={{ display:"block", flexShrink:0 }}>
+      <circle cx="18" cy="18" r="17.5" fill="currentColor" style={{ color:T.surface }}/>
+      <g fill="none" strokeWidth="4" transform="rotate(-90 18 18)">
+        <circle cx="18" cy="18" r="15" stroke="currentColor" strokeDasharray={ringDash(5)} style={{ color:"var(--ring-track)" }}/>
+        {c && <circle cx="18" cy="18" r="15" stroke="currentColor" strokeDasharray={ringDash(bv)} style={{ color:c }}/>}
+      </g>
+      {label !== undefined && <RingLabel s={label} color={T.text}/>}
+    </svg>
+  );
+}
+const bizRingSvg = (bv, label, size) => {
+  const c = bizValueColor(bv);
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 36 36" aria-hidden="true">'
+    +'<circle cx="18" cy="18" r="17.5" fill="currentColor" style="color:var(--surface)"/>'
+    +'<g fill="none" stroke-width="4" transform="rotate(-90 18 18)">'
+    +'<circle cx="18" cy="18" r="15" stroke="currentColor" stroke-dasharray="'+ringDash(5)+'" style="color:var(--ring-track)"/>'
+    +(c ? '<circle cx="18" cy="18" r="15" stroke="currentColor" stroke-dasharray="'+ringDash(bv)+'" style="color:'+c+'"/>' : '')
+    +'</g>'
+    +(label === undefined ? '' : ringLabelSvg(label, "var(--text)"))
+    +'</svg>';
+};
+
+// Significance (the risk matrix). The ring takes the aspect's significance colour, in the same traffic light; a dashed
+// ring is Info (no action); a corner dot marks a legal or client/stakeholder requirement, which makes the aspect
+// significant whatever its cell. Radius 14.5, stroke 3 and the dot at the top right, as in the design
+/** @type {Record<string, string>} */
+const SIG_RING  = { SIGNIFICANT:"var(--ring-red)", MEDIUM:"var(--ring-amber)", Low:"var(--ring-green)" };
+/** @type {Record<string, string>} */
+const SIG_WORDS = { SIGNIFICANT:"Significant", MEDIUM:"Medium", Low:"Low" };
+// No significance (the key's Info swatch) draws neutral grey: an Info ring keeps its own colour, so only the dash says Info
+const sigRingColor = sig => SIG_RING[sig] || "var(--ring-grey)";
+const RISK_DASH = "4.5 " + +(2 * Math.PI * 14.5 / 13 - 4.5).toFixed(2);           // 13 even dashes round the ring
+const riskReqWords = a => {
+  const r = [a.legalThreshold === "Y" && "legal", a.stakeholderConcern === "Y" && "client/stakeholder"].filter(Boolean);
+  return r.length ? r.join(" and ") + " requirement" : "";
+};
+// The key: the three colours, then the dash (in grey) and the corner dot below a rule
+const RISK_RING_KEY = [
+  { l:"Significant", sig:"SIGNIFICANT", info:false, req:false, apart:false },
+  { l:"Medium",      sig:"MEDIUM",      info:false, req:false, apart:false },
+  { l:"Low",         sig:"Low",         info:false, req:false, apart:false },
+  { l:"Info, no action",                         sig:"",            info:true,  req:false, apart:true  },
+  { l:"Legal or client/stakeholder requirement", sig:"SIGNIFICANT", info:false, req:true,  apart:false },
+];
+/** @param {{ sig: string, info: boolean, req: boolean, label?: string, size?: number }} props */
+function RiskRing({ sig, info, req, label, size = 36 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true" style={{ display:"block", flexShrink:0 }}>
+      <circle cx="18" cy="18" r="16" fill="currentColor" style={{ color:T.surface }}/>
+      <circle cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" strokeWidth="3"
+        strokeDasharray={info ? RISK_DASH : undefined} style={{ color:sigRingColor(sig) }}/>
+      {label !== undefined && <RingLabel s={label} color={info ? T.muted : T.text}/>}
+      {req && <circle cx="30" cy="6" r="6" fill="currentColor" style={{ color:T.surface }}/>}
+      {req && <circle cx="30" cy="6" r="4.5" fill="currentColor" style={{ color:SIG_RING.SIGNIFICANT }}/>}
+    </svg>
+  );
+}
+const riskRingSvg = (sig, info, req, label, size) =>
+  '<svg width="'+size+'" height="'+size+'" viewBox="0 0 36 36" aria-hidden="true">'
+  +'<circle cx="18" cy="18" r="16" fill="currentColor" style="color:var(--surface)"/>'
+  +'<circle cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" stroke-width="3"'
+  +(info ? ' stroke-dasharray="'+RISK_DASH+'"' : '')+' style="color:'+sigRingColor(sig)+'"/>'
+  +(label === undefined ? '' : ringLabelSvg(label, info ? "var(--muted)" : "var(--text)"))
+  +(req ? '<circle cx="30" cy="6" r="6" fill="currentColor" style="color:var(--surface)"/>'
+    +'<circle cx="30" cy="6" r="4.5" fill="currentColor" style="color:'+SIG_RING.SIGNIFICANT+'"/>' : '')
+  +'</svg>';
 function snapKg(phase) {
   // Works for both GhgPhase and legacy GhgSnapshot
   if (!phase) return {identified:0, actual:0};
@@ -2279,7 +2386,7 @@ function OppFormBody({ f, setF, onSave, onCancel, saveLabel, isScreening }) {
                   <option value={0}>—</option>
                   {({
                     envValue:   [{v:1,l:"1 — Negligible"},{v:2,l:"2 — Minor"},{v:3,l:"3 — Moderate"},{v:4,l:"4 — Significant"},{v:5,l:"5 — Major"}],
-                    bizValue:   [{v:1,l:"1 — No benefit"},{v:2,l:"2 — Low"},{v:3,l:"3 — Moderate"},{v:4,l:"4 — High"},{v:5,l:"5 — Strategic"}],
+                    bizValue:   [1,2,3,4,5].map(v=>({v,l:v+" — "+BIZ_VALUE_LABELS[v]})),
                     feasibility:[{v:1,l:"1 — Very difficult"},{v:2,l:"2 — Difficult"},{v:3,l:"3 — Moderate"},{v:4,l:"4 — Achievable"},{v:5,l:"5 — Easy"}],
                   }[k]||[]).map(o=>(
                     <option key={o.v} value={o.v}>{o.l}</option>
@@ -5286,10 +5393,13 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
       const pLbl={1:"Very unlikely",2:"Unlikely",3:"Possible",4:"Likely",5:"Very likely"};
       const pRng={1:"0\u20131%",2:"1\u20135%",3:"5\u201325%",4:"25\u201350%",5:"50\u2013100%"};
       let rRows="";
-      [5,4,3,2,1].forEach(sv=>{let cells="";[1,2,3,4,5].forEach(pb=>{const items=mGrid[sv+","+pb]||[];const dots=items.map(a=>{const s=calcSig(a);const dc=a.status==="Info"?"var(--slate)":s==="SIGNIFICANT"?"var(--red)":s==="MEDIUM"?"var(--amber)":"var(--green)";return'<span class="dot" style="background:'+dc+'"></span>';}).join("");cells+='<td class="'+zCls(sv,pb)+'"><span class="cs">'+(sv*pb)+'</span>'+(dots?'<div class="dots">'+dots+'</div>':'')+'</td>';});rRows+='<tr><td class="axc"><div class="axn">'+sv+'</div><div class="axl">'+cLbl[sv]+'</div></td>'+cells+'</tr>';});
+      // each aspect a ring in its significance colour with its short ref inside, as in the app
+      const rRing=a=>'<span class="rring">'+riskRingSvg(calcSig(a)||"Low",a.status==="Info",!!riskReqWords(a),shortRef(a.ref),30)+'</span>';
+      [5,4,3,2,1].forEach(sv=>{let cells="";[1,2,3,4,5].forEach(pb=>{const items=mGrid[sv+","+pb]||[];const rings=items.map(rRing).join("");cells+='<td class="'+zCls(sv,pb)+'"><span class="cs">'+(sv*pb)+'</span>'+(rings?'<div class="rings">'+rings+'</div>':'')+'</td>';});rRows+='<tr><td class="axc"><div class="axn">'+sv+'</div><div class="axl">'+cLbl[sv]+'</div></td>'+cells+'</tr>';});
       let pHdr="";[1,2,3,4,5].forEach(pb=>{pHdr+='<td class="axb"><div class="axn">'+pb+'</div><div class="axl">'+pLbl[pb]+'</div><div class="axr">'+pRng[pb]+'</div></td>';});
 
-      // opp matrix cells
+      // opp matrix cells: each opportunity a business value ring with its short ref inside
+      const oRing=o=>'<span class="oring">'+bizRingSvg(bizValueOf(o),shortRef(o.ref),30)+'</span>';
       const oGrid={};
       // unscored opportunities (no environmental value or feasibility yet) are not plotted
       opps.forEach(o=>{if(!isOppScored(o))return;const ev=Math.min(5,Math.max(1,parseInt(o.envValue)||1));const fe=Math.min(5,Math.max(1,parseInt(o.feasibility)||1));const k=ev+","+fe;if(!oGrid[k])oGrid[k]=[];oGrid[k].push(o);});
@@ -5302,7 +5412,7 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
       const eLbl={1:"Negligible",2:"Minor",3:"Moderate",4:"Significant",5:"Major"};
       const fLbl2={5:"Easy",4:"Achievable",3:"Moderate",2:"Difficult",1:"Very difficult"};
       let oRows="";
-      [5,4,3,2,1].forEach(fe=>{let cells="";[1,2,3,4,5].forEach(ev=>{const c=oQc(ev,fe);const items=oGrid[ev+","+fe]||[];const lbl=items.length===0&&oCr(ev,fe)?'<span class="qlbl" style="color:'+c+'">'+oQL(ev,fe)+'</span>':"";const dots=items.map(o=>{const bv=Math.min(5,Math.max(1,parseInt(o.bizValue)||1));const sz=7+(bv-1)*2;return'<span class="odot" style="width:'+sz+'px;height:'+sz+'px;background:'+c+'"></span>';}).join("");cells+='<td class="'+oQcls(ev,fe)+'" style="text-align:center;vertical-align:middle">'+lbl+dots+'</td>';});oRows+='<tr><td class="axc"><div class="axn">'+fe+'</div><div class="axl">'+fLbl2[fe]+'</div></td>'+cells+'</tr>';});
+      [5,4,3,2,1].forEach(fe=>{let cells="";[1,2,3,4,5].forEach(ev=>{const c=oQc(ev,fe);const items=oGrid[ev+","+fe]||[];const lbl=items.length===0&&oCr(ev,fe)?'<span class="qlbl" style="color:'+c+'">'+oQL(ev,fe)+'</span>':"";const dots=items.map(oRing).join("");cells+='<td class="'+oQcls(ev,fe)+'" style="text-align:center;vertical-align:middle">'+lbl+dots+'</td>';});oRows+='<tr><td class="axc"><div class="axn">'+fe+'</div><div class="axl">'+fLbl2[fe]+'</div></td>'+cells+'</tr>';});
       let eHdr="";[1,2,3,4,5].forEach(ev=>{eHdr+='<td class="axb"><div class="axn">'+ev+'</div><div class="axl">'+eLbl[ev]+'</div></td>';});
 
       // table rows — exact column order as the web app (score omitted)
@@ -5359,7 +5469,8 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
       // legend strings
       const SWROW=(bg,bd,c,z,d)=>'<div class="lrow"><div class="lsw" style="background:'+bg+';border-color:'+bd+'"></div><div class="ltx"><strong style="color:'+c+'">'+z+'</strong> &#8212; '+d+'</div></div>';
       const zLgnd=[["var(--red-bg)","var(--red-bd)","var(--red)","SIGNIFICANT","Immediate action required"],["var(--amber-bg)","var(--amber-bd)","var(--amber)","MEDIUM","Active management required"],["var(--green-bg)","var(--green-bd)","var(--green)","Low","Standard controls sufficient"]].map(([bg,bd,c,z,d])=>SWROW(bg,bd,c,z,d)).join("");
-      const dotLgnd=[["var(--red)","Significant \u2014 Action"],["var(--amber)","Medium \u2014 Action"],["var(--green)","Low \u2014 Action"],["var(--slate)","Any \u2014 Info"]].map(([c,l])=>'<div class="lrow" style="align-items:center;margin-bottom:5px"><div class="ldot" style="background:'+c+'"></div><span class="ltx">'+l+'</span></div>').join("");
+      const bizLgnd=[...BIZ_VALUE_KEY,{v:0,l:"Not scored",apart:false}].map(({v,l,apart})=>'<div class="lrow" style="align-items:center;margin-bottom:5px'+(apart?";border-top:1px solid var(--border);padding-top:5px":"")+'">'+bizRingSvg(v,undefined,16)+'<span class="ltx">'+l+'</span></div>').join("");
+      const riskLgnd=RISK_RING_KEY.map(({l,sig,info,req,apart})=>'<div class="lrow" style="align-items:center;margin-bottom:5px'+(apart?";border-top:1px solid var(--border);padding-top:5px":"")+'">'+riskRingSvg(sig,info,req,undefined,16)+'<span class="ltx">'+l+'</span></div>').join("");
       const cLgnd=[["5","Catastrophic","Irreversible damage; prosecution risk."],["4","Major","Lasting damage; regulatory breach."],["3","Moderate","Noticeable harm; 1&#8211;2 year recovery."],["2","Minor","Localised; months recovery."],["1","Negligible","No lasting effect."]].map(([n,l,d])=>'<div class="scale"><strong>'+n+' &#8212; '+l+'</strong><span> &#8212; '+d+'</span></div>').join("");
       const pLgnd=[["5","Very likely","50&#8211;100%","Will occur without controls."],["4","Likely","25&#8211;50%","Expected at some point."],["3","Possible","5&#8211;25%","Occurred in similar projects."],["2","Unlikely","1&#8211;5%","Rare; no credible mechanism."],["1","Very unlikely","0&#8211;1%","No realistic pathway."]].map(([n,l,r,d])=>'<div class="scale"><strong>'+n+' &#8212; '+l+' ('+r+')</strong><span> &#8212; '+d+'</span></div>').join("");
       const oQLgnd=[["var(--purple-bg)","var(--purple-bd)","var(--purple)","Pursue","Low env + high feasibility"],["var(--green-bg)","var(--green-bd)","var(--green)","Quick win","High env + high feasibility"],["var(--blue-bg)","var(--blue-bd)","var(--blue)","Plan","High env + low feasibility"],["var(--surface2)","var(--slate-bd)","var(--slate)","Deprioritize","Low env + low feasibility"]].map(([bg,bd,c,z,d])=>SWROW(bg,bd,c,z,d)).join("");
@@ -5378,7 +5489,8 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
         +'--teal:#0F6E56;--teal-bg:#E1F5EE;--teal-bd:#9FE1CB;--teal-dk:#085041;'
         +'--red:#A32D2D;--red-bg:#FCEBEB;--red-bd:#F09595;--amber:#856404;--amber-bg:#FFFBE6;--amber-bd:#FFD700;'
         +'--green:#27500A;--green-bg:#EAF3DE;--green-bd:#97C459;--purple:#3C3489;--purple-bg:#EEEDFE;--purple-bd:#AFA9EC;'
-        +'--blue:#0C447C;--blue-bg:#E6F1FB;--blue-bd:#85B7EB;--slate:#455A64;--slate-bg:#ECEFF1;--slate-bd:#B0BEC5;}'
+        +'--blue:#0C447C;--blue-bg:#E6F1FB;--blue-bd:#85B7EB;--slate:#455A64;--slate-bg:#ECEFF1;--slate-bd:#B0BEC5;'
+        +'--ring-green:#3B6D11;--ring-amber:#BA7517;--ring-red:#791F1F;--ring-grey:#607D8B;--ring-track:#E1DDD4;}'
         +'*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}'
         +"body{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--text);background:#fff}"
         +'@page{size:A4 landscape;margin:14mm 12mm}'
@@ -5423,10 +5535,11 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
         +'td.q-g{background:var(--green-bg)}td.q-p{background:var(--purple-bg)}td.q-b{background:var(--blue-bg)}td.q-n{background:var(--surface2)}'
         +'.cs{position:absolute;top:2px;left:3px;font-size:7px;color:var(--faint);font-weight:600}'
         // In flow, not absolute: a cell can hold any number of aspects and the row grows to fit
-        +'.dots{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;margin-top:12px}'
-        +'.dot{width:9px;height:9px;border-radius:50%}'
+        +'.rings{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;margin-top:10px}'
         +'.qlbl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:600;opacity:0.55;text-align:center;line-height:1.2}'
-        +'.odot{border-radius:50%;display:inline-block;vertical-align:middle;margin:1px;opacity:0.9}'
+        // both matrices have room for two rings side by side in a cell; a cell with more grows, as rows do
+        +'table.rmx td,table.omx td{width:74px;height:74px}'
+        +'.oring,.rring{display:inline-block;line-height:0;vertical-align:middle}.oring{margin:1px}'
         +'table.reg{width:100%;border-collapse:collapse;margin-bottom:2px}'
         +'table.reg th{background:var(--surface2);color:var(--muted);padding:6px 8px;text-align:left;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;border-bottom:1px solid var(--border)}'
         +'table.reg td{padding:5px 8px;border-bottom:1px solid var(--row-bd);vertical-align:middle;font-size:10px}'
@@ -5457,7 +5570,6 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
         +'.lbl{font-size:9px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin:0 0 8px}'
         +'.lrow{display:flex;gap:8px;margin-bottom:6px}'
         +'.lsw{width:13px;height:13px;border-radius:3px;flex-shrink:0;margin-top:1px;border:1.5px solid}'
-        +'.ldot{width:11px;height:11px;border-radius:50%;flex-shrink:0}'
         +'.ltx{font-size:10px;color:var(--muted);line-height:1.45}'
         +'.ltx strong{font-weight:600}'
         +'.scale{margin-bottom:4px;font-size:10px;line-height:1.45}'
@@ -5488,11 +5600,11 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
         +'<div class="mats">'
         +'<div><p class="mtitle">Environmental Risk Matrix</p>'
         +'<div class="mwrap"><div class="yax">CONSEQUENCE &rarr;</div>'
-        +'<div><table class="mx"><tbody>'+rRows+'<tr><td class="axc"></td>'+pHdr+'</tr></tbody></table>'
+        +'<div><table class="mx rmx"><tbody>'+rRows+'<tr><td class="axc"></td>'+pHdr+'</tr></tbody></table>'
         +'<div class="xax">PROBABILITY &rarr;</div></div></div></div>'
         +'<div><p class="mtitle">Opportunity Priority Matrix</p>'
         +'<div class="mwrap"><div class="yax">FEASIBILITY &rarr;</div>'
-        +'<div><table class="mx"><tbody>'+oRows+'<tr><td class="axc"></td>'+eHdr+'</tr></tbody></table>'
+        +'<div><table class="mx omx"><tbody>'+oRows+'<tr><td class="axc"></td>'+eHdr+'</tr></tbody></table>'
         +'<div class="xax">ENVIRONMENTAL VALUE &rarr;</div>'
         +'</div></div></div>'
         +'</div></div>'
@@ -5529,10 +5641,10 @@ function ProjectView({ project, allProjects, onChange, onDelete, initialTab }) {
         +SEC("Appendix &mdash; Matrix Legends")
         +'<p class="mtitle" style="margin-bottom:10px">Risk Matrix</p>'
         +'<div class="lgrid">'
-        +'<div>'+LBL("Zone key")+zLgnd+'<p class="lbl" style="margin-top:10px">Dots</p>'+dotLgnd+'</div><div>'+LBL("Consequence levels")+cLgnd+'</div><div>'+LBL("Probability levels")+pLgnd+'</div></div>'
+        +'<div>'+LBL("Zone key")+zLgnd+'<p class="lbl" style="margin-top:10px">Ring = Significance</p>'+riskLgnd+'<p class="lbl" style="margin-top:10px">Centre = Ref (014 = ASP-014)</p></div><div>'+LBL("Consequence levels")+cLgnd+'</div><div>'+LBL("Probability levels")+pLgnd+'</div></div>'
         +'<p class="mtitle" style="margin-bottom:10px">Opportunity Matrix</p>'
         +'<div class="lgrid">'
-        +'<div>'+LBL("Quadrant guide")+oQLgnd+'<p class="ltx" style="margin-top:10px"><strong>Dot size</strong> = Business Value &mdash; small&nbsp;(1&ndash;2) &middot; medium&nbsp;(3) &middot; large&nbsp;(4&ndash;5)</p></div><div>'+LBL("Environmental Value")+eLgnd+'</div><div>'+LBL("Feasibility")+fLgnd+'</div></div></div>'
+        +'<div>'+LBL("Quadrant guide")+oQLgnd+'<p class="lbl" style="margin-top:10px">Ring = Business value</p>'+bizLgnd+'<p class="lbl" style="margin-top:10px">Centre = Ref (009 = OPP-009)</p></div><div>'+LBL("Environmental Value")+eLgnd+'</div><div>'+LBL("Feasibility")+fLgnd+'</div></div></div>'
         +'</body></html>';
 
       // window.open is called synchronously inside a click handler — browsers allow it
@@ -6521,7 +6633,7 @@ This cannot be undone.`)) return;
         <div style={{ marginTop:"2.5rem" }}>
           <div style={{ marginBottom:"0.75rem" }}>
             <h3 style={{ margin:"0 0 2px", fontSize:14, fontWeight:700, color:T.text }}>Environmental Risk Matrix</h3>
-            <p style={{ margin:0, fontSize:12, color:T.muted }}>Consequence × Probability — click any dot to open and edit</p>
+            <p style={{ margin:0, fontSize:12, color:T.muted }}>Consequence × Probability — click any ring to open and edit</p>
           </div>
 
           {aspects.length === 0 ? (
@@ -6529,7 +6641,10 @@ This cannot be undone.`)) return;
               No aspects registered yet.
             </div>
           ) : (() => {
-            const CELL = 70;
+            // Room for two 36 px rings side by side; a cell with more grows taller and its row with it. The matrix is
+            // 500 px wide (18 + 72 + 5 × 82), inside the 503 px the page gives it in a 587 px pane with the sidebar
+            // collapsed to its rail
+            const CELL = 82, LBL_W = 72;
 
             const cellStyle = (sv, pb) => {
               const z = matrixZone(sv, pb);
@@ -6566,32 +6681,10 @@ This cannot be undone.`)) return;
 
             return (
               <div>
-                <div style={{ display:"flex", alignItems:"flex-start", overflowX:"auto", marginBottom:"1.25rem" }}>
-                  {/* Y-axis */}
-                  <div style={{ display:"flex", flexShrink:0, marginTop:62 }}>
-                    <div style={{ width:18, height:CELL*5, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                      <span style={{ fontSize:TYPE.data, fontWeight:700, color:T.muted, transform:"rotate(-90deg)",
-                        whiteSpace:"nowrap", textTransform:"uppercase", letterSpacing:"0.07em" }}>
-                        CONSEQUENCE →
-                      </span>
-                    </div>
-                    <div style={{ width:82, flexShrink:0 }}>
-                      {CON_ROWS.map(({v,lbl}) => (
-                        <div key={v} style={{ height:CELL, display:"flex", alignItems:"center",
-                          justifyContent:"flex-end", paddingRight:10 }}>
-                          <div style={{ textAlign:"right" }}>
-                            <div style={{ fontSize:12, fontWeight:700, color:T.muted, lineHeight:1.25 }}>{v}</div>
-                            <div style={{ fontSize:TYPE.data, color:T.muted, lineHeight:1.25 }}>{lbl}</div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Grid + X-axis */}
-                  <div style={{ flexShrink:0 }}>
+                <div style={{ overflowX:"auto", marginBottom:"1.25rem" }}>
+                  <div style={{ display:"flex", flexDirection:"column", width:"fit-content" }}>
                     {/* X-axis header */}
-                    <div style={{ display:"flex", height:62, alignItems:"flex-end", paddingBottom:5 }}>
+                    <div style={{ display:"flex", height:62, alignItems:"flex-end", paddingBottom:5, marginLeft:18+LBL_W }}>
                       {PROB_COLS.map(({v,lbl,pct}) => (
                         <div key={v} style={{ width:CELL, textAlign:"center", flexShrink:0, paddingBottom:2 }}>
                           <div style={{ fontSize:12, fontWeight:700, color:T.muted,  lineHeight:1.3 }}>{v}</div>
@@ -6601,42 +6694,60 @@ This cannot be undone.`)) return;
                       ))}
                     </div>
 
-                    {/* Grid rows */}
-                    {CON_ROWS.map(({v:sv}) => (
-                      <div key={sv} style={{ display:"flex" }}>
-                        {PROB_COLS.map(({v:pb}) => {
-                          const c     = cellStyle(sv, pb);
-                          const items = rGrid[sv+","+pb]||[];
-                          return (
-                            <div key={pb} style={{ width:CELL, height:CELL, flexShrink:0,
-                              background:c.bg, border:"1px solid "+c.bd,
-                              position:"relative", boxSizing:"border-box" }}>
-                              <span style={{ position:"absolute", top:3, left:5, fontSize:TYPE.data, fontWeight:700,
-                                color:c.tc, opacity:0.4, lineHeight:1, userSelect:"none" }}>
-                                {sv*pb}
-                              </span>
-                              <div style={{ position:"absolute", inset:0, display:"flex", flexWrap:"wrap",
-                                gap:3, alignContent:"center", justifyContent:"center", padding:"18px 4px 4px" }}>
-                                {items.map((a, i) => {
-                                  const sig      = calcSig(a);
-                                  const dotColor = a.status==="Info" ? T.slate
-                                    : sig==="SIGNIFICANT"?T.red:sig==="MEDIUM"?T.amber:T.green;
-                                  return (
-                                    <button key={i} className="hit" onClick={()=>setEditAspect(a)}
-                                      title={"["+a.status+"] "+(a.ref||"")+" — "+(a.aspect||"")+"\nC"+sv+" × P"+pb+" = "+sv*pb}
-                                      aria-label={(a.ref||"aspect")+" — "+(a.aspect||"")+", C"+sv+" × P"+pb+" = "+(sv*pb)+", "+sig}
-                                      style={{ width:14, height:14, borderRadius:"50%", border:"none", padding:0,
-                                        background:dotColor, cursor:"pointer", flexShrink:0 }}/>
-                                  );
-                                })}
+                    <div style={{ display:"flex" }}>
+                      {/* Y-axis */}
+                      <div style={{ width:18, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                        <span style={{ fontSize:TYPE.data, fontWeight:700, color:T.muted, transform:"rotate(-90deg)",
+                          whiteSpace:"nowrap", textTransform:"uppercase", letterSpacing:"0.07em" }}>
+                          CONSEQUENCE →
+                        </span>
+                      </div>
+                      <div>
+                        {/* each row carries its own label, so the label follows when the row grows */}
+                        {CON_ROWS.map(({v:sv,lbl}) => (
+                          <div key={sv} style={{ display:"flex" }}>
+                            <div style={{ width:LBL_W, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"flex-end",
+                              paddingRight:8, boxSizing:"border-box" }}>
+                              <div style={{ textAlign:"right" }}>
+                                <div style={{ fontSize:12, fontWeight:700, color:T.muted, lineHeight:1.25 }}>{sv}</div>
+                                <div style={{ fontSize:TYPE.data, color:T.muted, lineHeight:1.25 }}>{lbl}</div>
                               </div>
                             </div>
-                          );
-                        })}
+                            {PROB_COLS.map(({v:pb}) => {
+                              const c     = cellStyle(sv, pb);
+                              const items = rGrid[sv+","+pb]||[];
+                              return (
+                                <div key={pb} style={{ width:CELL, minHeight:CELL, flexShrink:0,
+                                  background:c.bg, border:"1px solid "+c.bd, position:"relative", boxSizing:"border-box",
+                                  display:"flex", flexWrap:"wrap", alignContent:"center", alignItems:"center", justifyContent:"center",
+                                  gap:4, padding:"18px 2px 4px" }}>
+                                  <span style={{ position:"absolute", top:3, left:5, fontSize:TYPE.data, fontWeight:700,
+                                    color:c.tc, opacity:0.4, lineHeight:1, userSelect:"none" }}>
+                                    {sv*pb}
+                                  </span>
+                                  {items.map((a, i) => {
+                                    // a scored aspect always has a significance; Low is the old dots' fallback
+                                    const sig = calcSig(a) || "Low", info = a.status === "Info", req = riskReqWords(a);
+                                    return (
+                                      <button key={a.id||i} type="button" onClick={()=>setEditAspect(a)}
+                                        title={(a.ref||"")+" — "+(a.aspect||"")+"\nC"+sv+" × P"+pb+" = "+sv*pb+" · "+SIG_WORDS[sig]
+                                          +(req ? " · "+req[0].toUpperCase()+req.slice(1) : "")+(a.status ? " · "+a.status : "")}
+                                        aria-label={(a.ref||"aspect")+" — "+(a.aspect||"")+", C"+sv+" × P"+pb+" = "+(sv*pb)+", "
+                                          +SIG_WORDS[sig].toLowerCase()+(info ? ", information only" : "")+(req ? ", "+req : "")}
+                                        style={{ display:"block", padding:0, margin:0, background:"none", border:"none", borderRadius:"50%", cursor:"pointer" }}>
+                                        <RiskRing sig={sig} info={info} req={!!req} label={shortRef(a.ref)}/>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    </div>
 
-                    <div style={{ textAlign:"center", paddingTop:7 }}>
+                    <div style={{ width:CELL*5, marginLeft:18+LBL_W, textAlign:"center", paddingTop:7 }}>
                       <span style={{ fontSize:TYPE.data, fontWeight:700, color:T.muted, textTransform:"uppercase", letterSpacing:"0.07em" }}>
                         PROBABILITY OF OCCURRENCE →
                       </span>
@@ -6648,7 +6759,7 @@ This cannot be undone.`)) return;
                     below, then one above the other */}
                 <div style={{ display:"flex", flexWrap:"wrap", gap:12 }}>
 
-                  {/* Significance + dots */}
+                  {/* Zone key + rings */}
                   <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"1 1 175px" }}>
                     <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted,
                       textTransform:"uppercase", letterSpacing:"0.08em", margin:"0 0 8px" }}>Zone key</p>
@@ -6667,18 +6778,17 @@ This cannot be undone.`)) return;
                       </div>
                     ))}
                     <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted,
-                      textTransform:"uppercase", letterSpacing:"0.08em", margin:"10px 0 7px" }}>Dots</p>
-                    {[
-                      {c:T.red,  l:"Significant — Action"},
-                      {c:T.amber,l:"Medium — Action"},
-                      {c:T.green,l:"Low — Action"},
-                      {c:T.slate,l:"Any — Info"},
-                    ].map(({c,l})=>(
-                      <div key={l} style={{ display:"flex", alignItems:"center", gap:7, marginBottom:5 }}>
-                        <div style={{ width:12, height:12, borderRadius:"50%", background:c, flexShrink:0 }}/>
+                      textTransform:"uppercase", letterSpacing:"0.08em", margin:"10px 0 7px" }}>Ring = Significance</p>
+                    {/* the three colours, then the dash and the corner dot below a rule */}
+                    {RISK_RING_KEY.map(({l,sig,info,req,apart})=>(
+                      <div key={l} style={{ display:"flex", alignItems:"center", gap:7, marginBottom:5,
+                        ...(apart ? { borderTop:"1px solid "+T.border, paddingTop:6, marginTop:6 } : {}) }}>
+                        <RiskRing sig={sig} info={info} req={req} size={20}/>
                         <span style={{ fontSize:TYPE.data, color:T.muted }}>{l}</span>
                       </div>
                     ))}
+                    <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted,
+                      textTransform:"uppercase", letterSpacing:"0.08em", margin:"10px 0 0" }}>Centre = Ref (014 = ASP-014)</p>
                   </div>
 
                   {/* Consequence */}
@@ -6769,7 +6879,7 @@ This cannot be undone.`)) return;
           <div style={{ marginTop:"2.5rem" }}>
             <div style={{ marginBottom:"0.75rem" }}>
               <h3 style={{ margin:"0 0 2px", fontSize:14, fontWeight:700, color:T.text }}>Opportunity Priority Matrix</h3>
-              <p style={{ margin:0, fontSize:12, color:T.muted }}>Environmental Value × Feasibility — click any dot to open and edit</p>
+              <p style={{ margin:0, fontSize:12, color:T.muted }}>Environmental Value × Feasibility — click any ring to open and edit</p>
             </div>
 
             {opps.length === 0 ? (
@@ -6777,7 +6887,10 @@ This cannot be undone.`)) return;
                 No opportunities registered yet.
               </div>
             ) : (() => {
-              const CELL = 70;
+              // Room for four 36 px rings, two by two; a cell with more grows taller and its row with it.
+              // The matrix is 490 px wide, inside the 503 px the page gives it in a 587 px pane with the sidebar
+              // collapsed to its rail
+              const CELL = 88;
               // One source: cell coords map to a synthetic opp so the matrix uses the same quadrant helper
               const oppQ = (ev, feas) => oppQuadrant({ envValue: ev, feasibility: feas });
               const isQCorner = (ev, feas) =>
@@ -6820,43 +6933,38 @@ This cannot be undone.`)) return;
                         </div>
                       </div>
                       <div style={{ display:"flex" }}>
-                        <div style={{ width:50, flexShrink:0, display:"flex" }}>
-                          <div style={{ width:20, height:CELL*5, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                            <span style={{ fontSize:TYPE.data, fontWeight:700, color:T.muted, transform:"rotate(-90deg)",
-                              whiteSpace:"nowrap", textTransform:"uppercase", letterSpacing:"0.07em" }}>FEASIBILITY →</span>
-                          </div>
-                          <div style={{ width:30 }}>
-                            {FEAS_ROWS.map(r => (
-                              <div key={r.v} style={{ height:CELL, display:"flex", alignItems:"center", justifyContent:"flex-end", paddingRight:6 }}>
-                                <span style={{ fontSize:12, fontWeight:700, color:T.muted }}>{r.code}</span>
-                              </div>
-                            ))}
-                          </div>
+                        <div style={{ width:20, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                          <span style={{ fontSize:TYPE.data, fontWeight:700, color:T.muted, transform:"rotate(-90deg)",
+                            whiteSpace:"nowrap", textTransform:"uppercase", letterSpacing:"0.07em" }}>FEASIBILITY →</span>
                         </div>
                         <div>
-                          {FEAS_ROWS.map(({v:feas}) => (
+                          {/* each row carries its own label, so the label follows when the row grows */}
+                          {FEAS_ROWS.map(({v:feas, code}) => (
                             <div key={feas} style={{ display:"flex" }}>
+                              <div style={{ width:30, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"flex-end", paddingRight:6, boxSizing:"border-box" }}>
+                                <span style={{ fontSize:12, fontWeight:700, color:T.muted }}>{code}</span>
+                              </div>
                               {ENV_COLS.map(({v:ev}) => {
                                 const q = oppQ(ev, feas);
                                 const items = oGrid[ev+","+feas]||[];
                                 const isC = isQCorner(ev, feas);
                                 return (
-                                  <div key={ev} style={{ width:CELL, height:CELL, flexShrink:0,
+                                  <div key={ev} style={{ width:CELL, minHeight:CELL, flexShrink:0,
                                     background:q.bg, border:"1px solid "+q.bd,
-                                    display:"flex", flexWrap:"wrap", alignContent:"center", justifyContent:"center",
-                                    gap:4, padding:5, boxSizing:"border-box" }}>
+                                    display:"flex", flexWrap:"wrap", alignContent:"center", alignItems:"center", justifyContent:"center",
+                                    gap:4, padding:4, boxSizing:"border-box" }}>
                                     {items.length===0 && isC && (
                                       <span style={{ fontSize:TYPE.data, fontWeight:700, color:q.c, opacity:0.5, textAlign:"center", lineHeight:1.3, pointerEvents:"none" }}>{q.label}</span>
                                     )}
                                     {items.map((o, i) => {
-                                      const bv = Math.min(5,Math.max(1,parseInt(o.bizValue)||1));
-                                      const sz = 10 + (bv-1)*3;
+                                      const bv = bizValueOf(o), score = calcOppScore(o);
                                       return (
-                                        <button key={i} className="hit" onClick={()=>setEditOpp(o)}
-                                          title={(o.ref||"")+" — "+(o.description||"").slice(0,55)+"\nEnv: "+ev+" · Feas: "+feas+" · Biz: "+bv}
-                                          aria-label={(o.ref||"opportunity")+" — "+(o.type||(o.description||"").slice(0,40))+", "+q.label}
-                                          style={{ width:sz, height:sz, borderRadius:"50%", background:q.c, border:"none", padding:0,
-                                            opacity:0.85, cursor:"pointer", flexShrink:0 }}/>
+                                        <button key={o.id||i} type="button" onClick={()=>setEditOpp(o)}
+                                          title={(o.ref||"")+" — "+(o.description||"").slice(0,55)+"\nEnv: "+ev+" · Feas: "+feas+" · Business: "+bizValueWords(bv)+" · Score: "+(score||"not scored")}
+                                          aria-label={(o.ref||"opportunity")+" — "+(o.type||(o.description||"").slice(0,40))+", "+q.label+", business value "+bizValueWords(bv)+(score ? ", score "+score : "")}
+                                          style={{ display:"block", padding:0, margin:0, background:"none", border:"none", borderRadius:"50%", cursor:"pointer" }}>
+                                          <BizRing bv={bv} label={shortRef(o.ref)}/>
+                                        </button>
                                       );
                                     })}
                                   </div>
@@ -6888,15 +6996,16 @@ This cannot be undone.`)) return;
                           </div>
                         </div>
                       ))}
-                      <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase", letterSpacing:"0.08em", margin:"10px 0 7px" }}>Dot size = Business Value</p>
-                      {[{bv:1,sz:10,l:"Low (1–2)"},{bv:3,sz:16,l:"Moderate (3)"},{bv:5,sz:22,l:"High (4–5)"}].map(({bv,sz,l})=>(
-                        <div key={bv} style={{ display:"flex", alignItems:"center", gap:7, marginBottom:5 }}>
-                          <div style={{ width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                            <div style={{ width:sz, height:sz, borderRadius:"50%", background:T.purple, opacity:0.85 }}/>
-                          </div>
+                      <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase", letterSpacing:"0.08em", margin:"10px 0 7px" }}>Ring = Business value</p>
+                      {/* the traffic light, then None or negative below a rule, apart from it */}
+                      {[...BIZ_VALUE_KEY, { v:0, l:"Not scored", apart:false }].map(({v,l,apart})=>(
+                        <div key={l} style={{ display:"flex", alignItems:"center", gap:7, marginBottom:5,
+                          ...(apart ? { borderTop:"1px solid "+T.border, paddingTop:6, marginTop:6 } : {}) }}>
+                          <BizRing bv={v} size={20}/>
                           <span style={{ fontSize:TYPE.data, color:T.muted }}>{l}</span>
                         </div>
                       ))}
+                      <p style={{ fontFamily:T.mono, fontSize:TYPE.data, fontWeight:600, color:T.muted, textTransform:"uppercase", letterSpacing:"0.08em", margin:"10px 0 0" }}>Centre = Ref (009 = OPP-009)</p>
                     </div>
 
                     <div style={{ background:T.surface, border:"1px solid "+T.border, borderRadius:8, padding:"12px 14px", flex:"2 1 220px" }}>
