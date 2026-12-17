@@ -1163,17 +1163,19 @@ const bizRingSvg = (bv, label, size) => {
 const SIG_RING  = { SIGNIFICANT:"var(--ring-red)", MEDIUM:"var(--ring-amber)", Low:"var(--ring-green)" };
 /** @type {Record<string, string>} */
 const SIG_WORDS = { SIGNIFICANT:"Significant", MEDIUM:"Medium", Low:"Low" };
+// No significance (the key's Info swatch) draws neutral grey: an Info ring keeps its own colour, so only the dash says Info
+const sigRingColor = sig => SIG_RING[sig] || "var(--ring-grey)";
 const RISK_DASH = "4.5 " + +(2 * Math.PI * 14.5 / 13 - 4.5).toFixed(2);           // 13 even dashes round the ring
 const riskReqWords = a => {
   const r = [a.legalThreshold === "Y" && "legal", a.stakeholderConcern === "Y" && "client/stakeholder"].filter(Boolean);
   return r.length ? r.join(" and ") + " requirement" : "";
 };
-// The key: the three colours, then the dash and the corner dot below a rule
+// The key: the three colours, then the dash (in grey) and the corner dot below a rule
 const RISK_RING_KEY = [
   { l:"Significant", sig:"SIGNIFICANT", info:false, req:false, apart:false },
   { l:"Medium",      sig:"MEDIUM",      info:false, req:false, apart:false },
   { l:"Low",         sig:"Low",         info:false, req:false, apart:false },
-  { l:"Info, no action",                         sig:"MEDIUM",      info:true,  req:false, apart:true  },
+  { l:"Info, no action",                         sig:"",            info:true,  req:false, apart:true  },
   { l:"Legal or client/stakeholder requirement", sig:"SIGNIFICANT", info:false, req:true,  apart:false },
 ];
 /** @param {{ sig: string, info: boolean, req: boolean, label?: string, size?: number }} props */
@@ -1182,7 +1184,7 @@ function RiskRing({ sig, info, req, label, size = 36 }) {
     <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true" style={{ display:"block", flexShrink:0 }}>
       <circle cx="18" cy="18" r="16" fill="currentColor" style={{ color:T.surface }}/>
       <circle cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" strokeWidth="3"
-        strokeDasharray={info ? RISK_DASH : undefined} style={{ color:SIG_RING[sig] }}/>
+        strokeDasharray={info ? RISK_DASH : undefined} style={{ color:sigRingColor(sig) }}/>
       {label !== undefined && <RingLabel s={label} color={info ? T.muted : T.text}/>}
       {req && <circle cx="30" cy="6" r="6" fill="currentColor" style={{ color:T.surface }}/>}
       {req && <circle cx="30" cy="6" r="4.5" fill="currentColor" style={{ color:SIG_RING.SIGNIFICANT }}/>}
@@ -1193,7 +1195,7 @@ const riskRingSvg = (sig, info, req, label, size) =>
   '<svg width="'+size+'" height="'+size+'" viewBox="0 0 36 36" aria-hidden="true">'
   +'<circle cx="18" cy="18" r="16" fill="currentColor" style="color:var(--surface)"/>'
   +'<circle cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" stroke-width="3"'
-  +(info ? ' stroke-dasharray="'+RISK_DASH+'"' : '')+' style="color:'+SIG_RING[sig]+'"/>'
+  +(info ? ' stroke-dasharray="'+RISK_DASH+'"' : '')+' style="color:'+sigRingColor(sig)+'"/>'
   +(label === undefined ? '' : ringLabelSvg(label, info ? "var(--muted)" : "var(--text)"))
   +(req ? '<circle cx="30" cy="6" r="6" fill="currentColor" style="color:var(--surface)"/>'
     +'<circle cx="30" cy="6" r="4.5" fill="currentColor" style="color:'+SIG_RING.SIGNIFICANT+'"/>' : '')
@@ -6640,7 +6642,8 @@ This cannot be undone.`)) return;
             </div>
           ) : (() => {
             // Room for two 36 px rings side by side; a cell with more grows taller and its row with it. The matrix is
-            // 500 px wide (18 + 72 + 5 × 82), inside the 503 px the page gives it in a 587 px pane with the sidebar rail
+            // 500 px wide (18 + 72 + 5 × 82), inside the 503 px the page gives it in a 587 px pane with the sidebar
+            // collapsed to its rail
             const CELL = 82, LBL_W = 72;
 
             const cellStyle = (sv, pb) => {
@@ -6885,7 +6888,8 @@ This cannot be undone.`)) return;
               </div>
             ) : (() => {
               // Room for four 36 px rings, two by two; a cell with more grows taller and its row with it.
-              // The matrix is 490 px wide, inside the 503 px the page gives it in a 587 px pane with the sidebar rail
+              // The matrix is 490 px wide, inside the 503 px the page gives it in a 587 px pane with the sidebar
+              // collapsed to its rail
               const CELL = 88;
               // One source: cell coords map to a synthetic opp so the matrix uses the same quadrant helper
               const oppQ = (ev, feas) => oppQuadrant({ envValue: ev, feasibility: feas });

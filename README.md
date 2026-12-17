@@ -177,9 +177,9 @@ Save stays disabled until the description is filled in, and for an Action risk a
   - ring colour = the aspect's significance, in the same traffic light as the opportunity rings: red Significant · amber Medium · green Low
   - a dashed ring is Info (no action), with a grey ref
   - a corner dot marks a legal or client/stakeholder requirement. Either one makes the aspect significant whatever its cell, so a red ring can sit in an amber cell
-- Cells are 82 px, room for two rings side by side; a cell with more grows taller, and its row with it. The matrix is 500 px wide, so it fits a 587 px pane with the sidebar collapsed
+- Cells are 82 px, room for two rings side by side; a cell with more grows taller, and its row with it. The matrix is 500 px wide, so it fits a 587 px pane with the sidebar collapsed to its rail
 - **Three legend panels below the grid:**
-  - Zone key + ring key (Significant / Medium / Low, then Info and the requirement dot below a rule) and what the centre shows
+  - Zone key + ring key (Significant / Medium / Low, then the Info dash in grey and the requirement dot below a rule) and what the centre shows
   - Consequence levels: 1 Negligible → 5 Catastrophic, each with full description
   - Probability levels: 1 Very unlikely (0–1%) → 5 Very likely (50–100%), each with description
 
